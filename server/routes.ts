@@ -498,6 +498,7 @@ export async function registerRoutes(
             name: toTitleCase(input.name) || existingLead.name,
             phone: input.phone || existingLead.phone,
             company: input.company || existingLead.company,
+            source: input.howFound || existingLead.source,
           });
         }
       } else {
@@ -507,6 +508,7 @@ export async function registerRoutes(
           email: input.email,
           phone: input.phone || null,
           company: input.company || null,
+          source: input.howFound || null,
           tags: [form.tag],
           status: 'active',
         });

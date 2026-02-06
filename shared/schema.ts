@@ -34,6 +34,7 @@ export const leads = pgTable("leads", {
   city: text("city"),
   state: text("state"),
   document: text("document"),
+  source: text("source"),
   tags: text("tags").array(),
   status: text("status").notNull().default("active"),
   importedAt: timestamp("imported_at").defaultNow(),

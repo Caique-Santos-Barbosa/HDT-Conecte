@@ -300,38 +300,57 @@ function LivePreview({ form, design }: { form: LeadForm; design: FormDesign }) {
           }}
         >
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            {fields.map((fieldKey) => (
-              <div key={fieldKey} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                <label
-                  style={{
-                    color: d.formCard?.labelColor || "#e2e8f0",
-                    fontSize: 14,
-                    fontWeight: 500,
-                  }}
-                >
-                  {FIELD_LABELS[fieldKey] || fieldKey}
-                  {fieldKey === "email" && (
-                    <span style={{ color: "#ef4444", marginLeft: 4 }}>*</span>
+            {fields.map((fieldKey) => {
+              const previewInputStyle = {
+                backgroundColor: d.formCard?.inputBg || "#0f1420",
+                border: `1px solid ${d.formCard?.inputBorder || "rgba(255,255,255,0.15)"}`,
+                borderRadius: d.formCard?.inputRadius || 8,
+                color: d.formCard?.inputTextColor || "#ffffff",
+                padding: "10px 12px",
+                fontSize: 14,
+                width: "100%",
+                outline: "none",
+                opacity: 0.8,
+              };
+
+              return (
+                <div key={fieldKey} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                  <label
+                    style={{
+                      color: d.formCard?.labelColor || "#e2e8f0",
+                      fontSize: 14,
+                      fontWeight: 500,
+                    }}
+                  >
+                    {FIELD_LABELS[fieldKey] || fieldKey}
+                    {fieldKey === "email" && (
+                      <span style={{ color: "#ef4444", marginLeft: 4 }}>*</span>
+                    )}
+                  </label>
+                  {fieldKey === "howFound" ? (
+                    <select
+                      disabled
+                      style={{ ...previewInputStyle, appearance: "auto" as any }}
+                    >
+                      <option>Selecione uma opção...</option>
+                      <option>Google</option>
+                      <option>Facebook</option>
+                      <option>Instagram</option>
+                      <option>LinkedIn</option>
+                      <option>Indicação de amigo/colega</option>
+                      <option>Outros</option>
+                    </select>
+                  ) : (
+                    <input
+                      type="text"
+                      disabled
+                      placeholder={fieldKey === "email" ? "seu@email.com" : "..."}
+                      style={previewInputStyle}
+                    />
                   )}
-                </label>
-                <input
-                  type="text"
-                  disabled
-                  placeholder={fieldKey === "email" ? "seu@email.com" : "..."}
-                  style={{
-                    backgroundColor: d.formCard?.inputBg || "#0f1420",
-                    border: `1px solid ${d.formCard?.inputBorder || "rgba(255,255,255,0.15)"}`,
-                    borderRadius: d.formCard?.inputRadius || 8,
-                    color: d.formCard?.inputTextColor || "#ffffff",
-                    padding: "10px 12px",
-                    fontSize: 14,
-                    width: "100%",
-                    outline: "none",
-                    opacity: 0.8,
-                  }}
-                />
-              </div>
-            ))}
+                </div>
+              );
+            })}
 
             <button
               disabled

@@ -9,8 +9,24 @@ const FIELD_LABELS: Record<string, { label: string; placeholder: string; type: s
   email: { label: "E-mail", placeholder: "seu@email.com", type: "email" },
   phone: { label: "Celular / WhatsApp", placeholder: "(11) 99999-9999", type: "tel" },
   company: { label: "Empresa", placeholder: "Nome da empresa", type: "text" },
-  howFound: { label: "Como nos conheceu?", placeholder: "Google, indicação, redes sociais...", type: "text" },
+  howFound: { label: "Como nos conheceu?", placeholder: "Selecione uma opção...", type: "select" },
 };
+
+const HOW_FOUND_OPTIONS = [
+  { value: "", label: "Selecione uma opção..." },
+  { value: "Google", label: "Google" },
+  { value: "Facebook", label: "Facebook" },
+  { value: "Instagram", label: "Instagram" },
+  { value: "LinkedIn", label: "LinkedIn" },
+  { value: "YouTube", label: "YouTube" },
+  { value: "TikTok", label: "TikTok" },
+  { value: "Indicação", label: "Indicação de amigo/colega" },
+  { value: "Evento", label: "Evento / Feira" },
+  { value: "Email Marketing", label: "E-mail Marketing" },
+  { value: "Site da Empresa", label: "Site da Empresa" },
+  { value: "WhatsApp", label: "WhatsApp" },
+  { value: "Outros", label: "Outros" },
+];
 
 function getDesign(form: LeadForm): FormDesign {
   const saved = form.design as FormDesign | null;
@@ -50,6 +66,7 @@ export default function PublicForm({ params }: { params: { slug: string } }) {
   const slug = params.slug;
   const [formData, setFormData] = useState<Record<string, string>>({});
   const [submitted, setSubmitted] = useState(false);
+  const [howFoundOther, setHowFoundOther] = useState(false);
 
   const { data: form, isLoading, error } = useQuery<LeadForm>({
     queryKey: ["/api/f", slug],
@@ -271,6 +288,68 @@ export default function PublicForm({ params }: { params: { slug: string } }) {
               {fields.map(fieldKey => {
                 const fieldInfo = FIELD_LABELS[fieldKey];
                 if (!fieldInfo) return null;
+
+                const inputStyle = {
+                  backgroundColor: d.formCard?.inputBg || "#0f1420",
+                  border: `1px solid ${d.formCard?.inputBorder || "rgba(255,255,255,0.15)"}`,
+                  borderRadius: d.formCard?.inputRadius || 8,
+                  color: d.formCard?.inputTextColor || "#ffffff",
+                  padding: "10px 12px",
+                  fontSize: 14,
+                  width: "100%",
+                  outline: "none",
+                  fontFamily: "inherit",
+                };
+
+                if (fieldKey === "howFound") {
+                  return (
+                    <div key={fieldKey} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                      <label
+                        htmlFor={fieldKey}
+                        style={{
+                          color: d.formCard?.labelColor || "#e2e8f0",
+                          fontSize: 14,
+                          fontWeight: 500,
+                        }}
+                      >
+                        {fieldInfo.label}
+                      </label>
+                      <select
+                        id={fieldKey}
+                        value={howFoundOther ? "Outros" : (formData[fieldKey] || "")}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          if (val === "Outros") {
+                            setHowFoundOther(true);
+                            updateField(fieldKey, "");
+                          } else {
+                            setHowFoundOther(false);
+                            updateField(fieldKey, val);
+                          }
+                        }}
+                        data-testid="select-public-howFound"
+                        style={{ ...inputStyle, appearance: "auto" as any }}
+                      >
+                        {HOW_FOUND_OPTIONS.map(opt => (
+                          <option key={opt.value} value={opt.value} style={{ backgroundColor: d.formCard?.inputBg || "#0f1420", color: d.formCard?.inputTextColor || "#ffffff" }}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                      {howFoundOther && (
+                        <input
+                          type="text"
+                          placeholder="Por favor, especifique..."
+                          value={formData[fieldKey] || ""}
+                          onChange={(e) => updateField(fieldKey, e.target.value)}
+                          data-testid="input-public-howFound-other"
+                          style={{ ...inputStyle, marginTop: 4 }}
+                        />
+                      )}
+                    </div>
+                  );
+                }
+
                 return (
                   <div key={fieldKey} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                     <label
@@ -292,17 +371,7 @@ export default function PublicForm({ params }: { params: { slug: string } }) {
                       onChange={(e) => updateField(fieldKey, e.target.value)}
                       required={fieldKey === "email"}
                       data-testid={`input-public-${fieldKey}`}
-                      style={{
-                        backgroundColor: d.formCard?.inputBg || "#0f1420",
-                        border: `1px solid ${d.formCard?.inputBorder || "rgba(255,255,255,0.15)"}`,
-                        borderRadius: d.formCard?.inputRadius || 8,
-                        color: d.formCard?.inputTextColor || "#ffffff",
-                        padding: "10px 12px",
-                        fontSize: 14,
-                        width: "100%",
-                        outline: "none",
-                        fontFamily: "inherit",
-                      }}
+                      style={inputStyle}
                     />
                   </div>
                 );
