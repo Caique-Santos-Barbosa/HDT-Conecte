@@ -1,11 +1,23 @@
-import { useCampaign } from "@/hooks/use-campaigns";
+import { useCampaign, useCampaignAction } from "@/hooks/use-campaigns";
 import { useParams, Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2, RefreshCw } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Progress } from "@/components/ui/progress";
+import { useToast } from "@/hooks/use-toast";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 const statusLabels: Record<string, string> = {
   draft: "Rascunho",
@@ -20,6 +32,8 @@ const statusLabels: Record<string, string> = {
 export default function CampaignDetail() {
   const { id } = useParams();
   const { data, isLoading } = useCampaign(Number(id));
+  const campaignAction = useCampaignAction();
+  const { toast } = useToast();
 
   if (isLoading) return <Loader2 className="w-8 h-8 animate-spin mx-auto mt-20 text-primary" />;
   if (!data) return <div className="text-center mt-20 text-muted-foreground">Campanha não encontrada</div>;
@@ -30,19 +44,74 @@ export default function CampaignDetail() {
   const failed = campaign.failedCount || 0;
   const progress = total > 0 ? Math.round(((sent + failed) / total) * 100) : 0;
 
+  const canRetry = failed > 0 && campaign.status !== 'running';
+
+  function handleRetry() {
+    campaignAction.mutate(
+      { id: Number(id), action: 'retry' },
+      {
+        onSuccess: () => {
+          toast({
+            title: "Reenvio iniciado",
+            description: `Reenviando para ${failed} contato(s) que falharam.`,
+          });
+        },
+        onError: (err: any) => {
+          toast({
+            title: "Erro ao reenviar",
+            description: err.message || "Não foi possível iniciar o reenvio.",
+            variant: "destructive",
+          });
+        },
+      }
+    );
+  }
+
   return (
     <div className="space-y-8">
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-4 flex-wrap">
         <Link href="/campaigns">
           <Button variant="ghost" size="icon" data-testid="button-back-campaigns"><ArrowLeft className="w-4 h-4" /></Button>
         </Link>
-        <div>
+        <div className="flex-1">
           <h2 className="text-3xl font-bold font-display text-gradient-primary">{campaign.name}</h2>
           <div className="flex gap-2 mt-2 flex-wrap">
             <Badge variant="outline">{statusLabels[campaign.status] || campaign.status}</Badge>
             <span className="text-sm text-muted-foreground">{campaign.subject}</span>
           </div>
         </div>
+        {canRetry && (
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button
+                variant="outline"
+                data-testid="button-retry-failed"
+                disabled={campaignAction.isPending}
+              >
+                {campaignAction.isPending ? (
+                  <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                ) : (
+                  <RefreshCw className="w-4 h-4 mr-2" />
+                )}
+                Reenviar Falhas ({failed})
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Reenviar emails com falha?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  O sistema vai tentar reenviar para os {failed} contato(s) que tiveram falha no envio anterior. Os registros de falha serão limpos e uma nova tentativa será feita.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel data-testid="button-cancel-retry">Cancelar</AlertDialogCancel>
+                <AlertDialogAction onClick={handleRetry} data-testid="button-confirm-retry">
+                  Confirmar Reenvio
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        )}
       </div>
 
       <div className="grid gap-6 md:grid-cols-3">
@@ -91,6 +160,7 @@ export default function CampaignDetail() {
             <TableRow className="border-border/40 hover:bg-transparent">
               <TableHead>Email</TableHead>
               <TableHead>Status</TableHead>
+              <TableHead>Tentativa</TableHead>
               <TableHead>Enviado em</TableHead>
               <TableHead>Erro</TableHead>
             </TableRow>
@@ -98,7 +168,7 @@ export default function CampaignDetail() {
           <TableBody>
             {logs.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">Nenhum registro gerado ainda.</TableCell>
+                <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">Nenhum registro gerado ainda.</TableCell>
               </TableRow>
             ) : (
               logs.map(log => (
@@ -114,6 +184,7 @@ export default function CampaignDetail() {
                       {statusLabels[log.status] || log.status}
                     </Badge>
                   </TableCell>
+                  <TableCell className="text-sm text-muted-foreground">{log.attemptCount || 1}</TableCell>
                   <TableCell>{log.sentAt ? new Date(log.sentAt).toLocaleString('pt-BR') : '-'}</TableCell>
                   <TableCell className="text-red-400 text-xs">{log.errorMsg || '-'}</TableCell>
                 </TableRow>

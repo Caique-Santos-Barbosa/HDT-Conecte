@@ -42,6 +42,8 @@ export interface IStorage {
   
   getLeadsForCampaign(tags?: string[]): Promise<Lead[]>;
   deleteAllLeads(): Promise<number>;
+  deleteFailedCampaignLogs(campaignId: number): Promise<number>;
+  getFailedLeadsForRetry(campaignId: number): Promise<{ email: string; leadId: number | null; attemptCount: number }[]>;
   
   getStats(): Promise<any>;
   
@@ -321,6 +323,31 @@ export class DatabaseStorage implements IStorage {
     } else if (log.status === 'failed') {
       await db.execute(sql`UPDATE campaigns SET failed_count = failed_count + 1 WHERE id = ${log.campaignId}`);
     }
+  }
+
+  async deleteFailedCampaignLogs(campaignId: number): Promise<number> {
+    const result = await db.execute(
+      sql`DELETE FROM campaign_logs WHERE campaign_id = ${campaignId} AND status = 'failed'`
+    );
+    const deletedCount = Number(result.rowCount || 0);
+    await db.execute(
+      sql`UPDATE campaigns SET failed_count = 0 WHERE id = ${campaignId}`
+    );
+    return deletedCount;
+  }
+
+  async getFailedLeadsForRetry(campaignId: number): Promise<{ email: string; leadId: number | null; attemptCount: number }[]> {
+    const result = await db.execute(
+      sql`SELECT email, lead_id, MAX(attempt_count) as max_attempts 
+          FROM campaign_logs 
+          WHERE campaign_id = ${campaignId} AND status = 'failed'
+          GROUP BY email, lead_id`
+    );
+    return (result.rows as any[]).map(r => ({
+      email: r.email,
+      leadId: r.lead_id,
+      attemptCount: Number(r.max_attempts || 1),
+    }));
   }
 
   async getLeadForms(): Promise<LeadForm[]> {

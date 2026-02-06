@@ -334,6 +334,19 @@ export async function registerRoutes(
       const campaign = await storage.updateCampaign(id, { status: 'failed' });
       return res.json(campaign);
     }
+
+    if (action === 'retry') {
+      const failedLeads = await storage.getFailedLeadsForRetry(id);
+      if (failedLeads.length === 0) {
+        return res.status(400).json({ message: "Nenhuma falha para reenviar." });
+      }
+      await storage.deleteFailedCampaignLogs(id);
+      const campaign = await storage.updateCampaign(id, { status: 'running' });
+      startCampaignWorker(id).catch(err => {
+        console.error(`Campaign ${id} retry worker error:`, err);
+      });
+      return res.json(campaign);
+    }
     
     res.status(400).json({ message: "Ação inválida" });
   });
