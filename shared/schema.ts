@@ -10,6 +10,7 @@ import { relations } from "drizzle-orm";
 export const configs = pgTable("configs", {
   id: serial("id").primaryKey(),
   method: text("method").notNull().default("graph"), // 'smtp' | 'graph'
+  userName: text("user_name"),
   senderEmail: text("sender_email").notNull(),
   senderName: text("sender_name").notNull(),
   // SMTP fields
