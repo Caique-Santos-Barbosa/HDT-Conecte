@@ -78,7 +78,10 @@ export class DatabaseStorage implements IStorage {
       conditions.push(sql`(
         ${leads.name} ILIKE ${`%${filters.search}%`} OR 
         ${leads.email} ILIKE ${`%${filters.search}%`} OR
-        ${leads.company} ILIKE ${`%${filters.search}%`}
+        ${leads.company} ILIKE ${`%${filters.search}%`} OR
+        ${leads.city} ILIKE ${`%${filters.search}%`} OR
+        ${leads.state} ILIKE ${`%${filters.search}%`} OR
+        ${leads.document} ILIKE ${`%${filters.search}%`}
       )`);
     }
     

@@ -31,8 +31,11 @@ export const leads = pgTable("leads", {
   email: text("email").notNull().unique(),
   company: text("company"),
   phone: text("phone"),
-  tags: text("tags").array(), // PostgreSQL array of strings
-  status: text("status").notNull().default("active"), // 'active' | 'inactive'
+  city: text("city"),
+  state: text("state"),
+  document: text("document"),
+  tags: text("tags").array(),
+  status: text("status").notNull().default("active"),
   importedAt: timestamp("imported_at").defaultNow(),
 });
 

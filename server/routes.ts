@@ -116,6 +116,13 @@ export async function registerRoutes(
     }
   });
 
+  app.get('/api/leads/csv-template', (_req, res) => {
+    const csvContent = 'TAG;NOME_COMPLETO;PRIMEIRO_NOME;SOBRENOME;EMAIL;TELEFONE;EMPRESA;CIDADE;ESTADO;CPF_CNPJ\nClientes;João da Silva;João;da Silva;joao@exemplo.com;11999887766;Empresa ABC;São Paulo;SP;123.456.789-00\nLeads;Maria Santos;Maria;Santos;maria@exemplo.com;21988776655;Empresa XYZ;Rio de Janeiro;RJ;987.654.321-00\n';
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="modelo_importacao_leads.csv"');
+    res.send('\uFEFF' + csvContent);
+  });
+
   app.post(api.leads.import.path, upload.single('file'), async (req, res) => {
     if (!req.file) return res.status(400).json({ message: "No file uploaded" });
     
@@ -145,23 +152,56 @@ export async function registerRoutes(
       const errors: string[] = [];
 
       for (const row of rows) {
-        const email = row.email || row.Email || row.EMAIL;
-        const name = row.name || row.Name || row.nome || row.Nome;
-        const company = row.company || row.Company || row.empresa || row.Empresa;
-        const phone = row.phone || row.Phone || row.telefone || row.Telefone || row.celular;
+        const email = row.email || row.Email || row.EMAIL || row.E_MAIL || row['E-MAIL'];
+        const firstName = row.PRIMEIRO_NOME || row.primeiro_nome || row.firstName || row.first_name;
+        const lastName = row.SOBRENOME || row.sobrenome || row.lastName || row.last_name;
+        const fullName = row.NOME_COMPLETO || row.nome_completo || row.name || row.Name || row.nome || row.Nome || row.NOME;
+        const name = fullName || (firstName && lastName ? `${firstName} ${lastName}` : firstName || lastName);
+        const company = row.company || row.Company || row.empresa || row.Empresa || row.EMPRESA;
+        const phone = row.phone || row.Phone || row.telefone || row.Telefone || row.TELEFONE || row.celular || row.CELULAR;
+        const city = row.city || row.City || row.cidade || row.Cidade || row.CIDADE;
+        const state = row.state || row.State || row.estado || row.Estado || row.ESTADO || row.uf || row.UF;
+        const document = row.document || row.Document || row.cpf_cnpj || row.CPF_CNPJ || row.cpf || row.CPF || row.cnpj || row.CNPJ || row['CPF/CNPJ'];
+        const tag = row.tag || row.Tag || row.TAG;
         
         if (!email) continue;
         
+        const tags: string[] = [];
+        if (tag) {
+          const tagStr = tag.toString().trim();
+          if (tagStr) tags.push(tagStr);
+        }
+        
         try {
-          await storage.createLead({
-            email: email.trim(),
-            name: name?.trim(),
-            company: company?.trim(),
-            phone: phone?.toString().trim(),
-            tags: [],
-            status: 'active'
-          });
-          imported++;
+          const existing = await storage.getLeads({ search: email.trim() });
+          const exactMatch = existing.find(l => l.email.toLowerCase() === email.trim().toLowerCase());
+          
+          if (exactMatch) {
+            const mergedTags = Array.from(new Set([...(exactMatch.tags || []), ...tags]));
+            await storage.updateLead(exactMatch.id, {
+              name: name?.trim() || exactMatch.name,
+              company: company?.trim() || exactMatch.company,
+              phone: phone?.toString().trim() || exactMatch.phone,
+              city: city?.trim() || exactMatch.city,
+              state: state?.trim() || exactMatch.state,
+              document: document?.toString().trim() || exactMatch.document,
+              tags: mergedTags,
+            });
+            duplicates++;
+          } else {
+            await storage.createLead({
+              email: email.trim(),
+              name: name?.trim(),
+              company: company?.trim(),
+              phone: phone?.toString().trim(),
+              city: city?.trim(),
+              state: state?.trim(),
+              document: document?.toString().trim(),
+              tags,
+              status: 'active'
+            });
+            imported++;
+          }
         } catch (e) {
           errors.push(`Failed to import ${email}`);
         }

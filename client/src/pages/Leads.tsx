@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Plus, Upload, Trash2, Search, Filter, Pencil, X, Tag } from "lucide-react";
+import { Loader2, Plus, Upload, Trash2, Search, Filter, Pencil, X, Tag, Download } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { insertLeadSchema, type Lead } from "@shared/schema";
@@ -62,6 +62,16 @@ function ImportDialog() {
               <input type="file" accept=".csv,.xlsx,.xls,.txt,.json" className="hidden" onChange={handleFile} disabled={importLeads.isPending} data-testid="input-import-file" />
             </label>
           </div>
+          <div className="flex items-center justify-between pt-2 border-t border-border/40">
+            <p className="text-xs text-muted-foreground">
+              Colunas aceitas: TAG, NOME_COMPLETO, EMAIL, TELEFONE, EMPRESA, CIDADE, ESTADO, CPF_CNPJ
+            </p>
+            <Button variant="ghost" size="sm" className="gap-1.5 text-xs" asChild data-testid="button-download-csv-template">
+              <a href="/api/leads/csv-template" download>
+                <Download className="w-3.5 h-3.5" /> Baixar Modelo
+              </a>
+            </Button>
+          </div>
         </div>
       </DialogContent>
     </Dialog>
@@ -81,6 +91,9 @@ function LeadDialog({ editLead, open, onOpenChange }: { editLead?: Lead | null; 
       email: editLead?.email || "",
       company: editLead?.company || "",
       phone: editLead?.phone || "",
+      city: editLead?.city || "",
+      state: editLead?.state || "",
+      document: editLead?.document || "",
       tags: editLead?.tags || [],
       status: editLead?.status || "active",
     },
@@ -157,6 +170,41 @@ function LeadDialog({ editLead, open, onOpenChange }: { editLead?: Lead | null; 
                 <FormItem>
                   <FormLabel>Telefone</FormLabel>
                   <FormControl><Input {...field} value={field.value || ''} data-testid="input-lead-phone" /></FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <div className="grid grid-cols-2 gap-3">
+              <FormField
+                control={form.control}
+                name="city"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Cidade</FormLabel>
+                    <FormControl><Input {...field} value={field.value || ''} data-testid="input-lead-city" /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="state"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Estado</FormLabel>
+                    <FormControl><Input {...field} value={field.value || ''} data-testid="input-lead-state" /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+            <FormField
+              control={form.control}
+              name="document"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>CPF/CNPJ</FormLabel>
+                  <FormControl><Input {...field} value={field.value || ''} placeholder="000.000.000-00" data-testid="input-lead-document" /></FormControl>
                   <FormMessage />
                 </FormItem>
               )}
@@ -330,6 +378,8 @@ export default function Leads() {
               <TableHead>Nome</TableHead>
               <TableHead>Email</TableHead>
               <TableHead>Empresa</TableHead>
+              <TableHead>Cidade/UF</TableHead>
+              <TableHead>CPF/CNPJ</TableHead>
               <TableHead>Tags</TableHead>
               <TableHead>Status</TableHead>
               <TableHead className="text-right">Ações</TableHead>
@@ -338,13 +388,13 @@ export default function Leads() {
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={6} className="text-center h-32">
+                <TableCell colSpan={8} className="text-center h-32">
                   <Loader2 className="w-8 h-8 animate-spin mx-auto text-muted-foreground" />
                 </TableCell>
               </TableRow>
             ) : leads?.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} className="text-center h-32 text-muted-foreground">
+                <TableCell colSpan={8} className="text-center h-32 text-muted-foreground">
                   Nenhum contato encontrado. Adicione ou importe contatos para começar.
                 </TableCell>
               </TableRow>
@@ -354,6 +404,10 @@ export default function Leads() {
                   <TableCell className="font-medium">{lead.name || "-"}</TableCell>
                   <TableCell>{lead.email}</TableCell>
                   <TableCell>{lead.company || "-"}</TableCell>
+                  <TableCell className="text-sm">
+                    {lead.city || lead.state ? `${lead.city || ""}${lead.city && lead.state ? "/" : ""}${lead.state || ""}` : "-"}
+                  </TableCell>
+                  <TableCell className="text-sm">{lead.document || "-"}</TableCell>
                   <TableCell>
                     <div className="flex gap-1 flex-wrap">
                       {lead.tags?.map((tag) => (
