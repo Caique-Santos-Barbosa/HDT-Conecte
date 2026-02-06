@@ -37,12 +37,29 @@ export const leads = pgTable("leads", {
 });
 
 // 3. Templates (Email HTML)
+export interface EmailBlock {
+  id: string;
+  type: 'header' | 'text' | 'image' | 'button' | 'divider' | 'spacer' | 'columns' | 'footer';
+  props: Record<string, any>;
+}
+
+export interface EmailDesign {
+  global: {
+    backgroundColor: string;
+    contentWidth: number;
+    fontFamily: string;
+    contentBgColor: string;
+  };
+  blocks: EmailBlock[];
+}
+
 export const templates = pgTable("templates", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
   subject: text("subject").notNull(),
   preheader: text("preheader"),
-  htmlContent: text("html_content").notNull(), // Full HTML string
+  htmlContent: text("html_content").notNull(),
+  design: jsonb("design").$type<EmailDesign | null>().default(null),
   createdAt: timestamp("created_at").defaultNow(),
 });
 

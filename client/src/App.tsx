@@ -14,6 +14,7 @@ import CampaignDetail from "@/pages/CampaignDetail";
 import Config from "@/pages/Config";
 import LeadForms from "@/pages/LeadForms";
 import FormEditor from "@/pages/FormEditor";
+import TemplateEditor from "@/pages/TemplateEditor";
 import PublicForm from "@/pages/PublicForm";
 
 function Router() {
@@ -23,6 +24,7 @@ function Router() {
         <Route path="/" component={Dashboard} />
         <Route path="/leads" component={Leads} />
         <Route path="/templates" component={Templates} />
+        <Route path="/templates/:id/editor" component={TemplateEditor} />
         <Route path="/campaigns" component={Campaigns} />
         <Route path="/campaigns/:id" component={CampaignDetail} />
         <Route path="/lead-forms" component={LeadForms} />
