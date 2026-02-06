@@ -78,7 +78,15 @@ export async function startCampaignWorker(campaignId: number) {
       htmlContent = htmlContent.replace(/\{\{template_name\}\}/gi, template.name);
 
       if (template.preheader) {
-        const preheaderHtml = `<div style="display:none;font-size:1px;color:#ffffff;line-height:1px;max-height:0px;max-width:0px;opacity:0;overflow:hidden;">${template.preheader.replace(/\{\{name\}\}/gi, lead.name || "").replace(/\{\{email\}\}/gi, lead.email).replace(/\{\{company\}\}/gi, lead.company || "").replace(/\{\{template_name\}\}/gi, template.name)}</div>`;
+        htmlContent = htmlContent.replace(/<div[^>]*style="[^"]*display:\s*none[^"]*"[^>]*>[\s\S]*?<\/div>/i, "");
+        htmlContent = htmlContent.replace(/<span[^>]*style="[^"]*display:\s*none[^"]*"[^>]*>[\s\S]*?<\/span>/i, "");
+
+        const preheaderText = template.preheader
+          .replace(/\{\{name\}\}/gi, lead.name || "")
+          .replace(/\{\{email\}\}/gi, lead.email)
+          .replace(/\{\{company\}\}/gi, lead.company || "")
+          .replace(/\{\{template_name\}\}/gi, template.name);
+        const preheaderHtml = `<div style="display:none;font-size:1px;color:#ffffff;line-height:1px;max-height:0px;max-width:0px;opacity:0;overflow:hidden;">${preheaderText}</div>`;
         htmlContent = htmlContent.replace(/<body[^>]*>/i, (match) => `${match}${preheaderHtml}`);
       }
 
