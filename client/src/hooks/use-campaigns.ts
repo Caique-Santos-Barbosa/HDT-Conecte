@@ -1,0 +1,66 @@
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { api, buildUrl, type CreateCampaignRequest } from "@shared/routes";
+
+export function useCampaigns() {
+  return useQuery({
+    queryKey: [api.campaigns.list.path],
+    queryFn: async () => {
+      const res = await fetch(api.campaigns.list.path, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch campaigns");
+      return api.campaigns.list.responses[200].parse(await res.json());
+    },
+  });
+}
+
+export function useCampaign(id: number) {
+  return useQuery({
+    queryKey: [api.campaigns.get.path, id],
+    queryFn: async () => {
+      const url = buildUrl(api.campaigns.get.path, { id });
+      const res = await fetch(url, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch campaign details");
+      return api.campaigns.get.responses[200].parse(await res.json());
+    },
+    refetchInterval: (query) => {
+      const data = query.state.data;
+      if (data && data.campaign.status === 'running') return 2000;
+      return false;
+    }
+  });
+}
+
+export function useCreateCampaign() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (data: CreateCampaignRequest) => {
+      const res = await fetch(api.campaigns.create.path, {
+        method: api.campaigns.create.method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Failed to create campaign");
+      return api.campaigns.create.responses[201].parse(await res.json());
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.campaigns.list.path] }),
+  });
+}
+
+export function useCampaignAction() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, action }: { id: number; action: string }) => {
+      const url = buildUrl(api.campaigns.action.path, { id, action });
+      const res = await fetch(url, {
+        method: api.campaigns.action.method,
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error(`Failed to ${action} campaign`);
+      return api.campaigns.action.responses[200].parse(await res.json());
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: [api.campaigns.list.path] });
+      queryClient.invalidateQueries({ queryKey: [api.campaigns.get.path, variables.id] });
+    },
+  });
+}

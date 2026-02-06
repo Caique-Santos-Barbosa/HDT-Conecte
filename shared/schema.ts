@@ -1,18 +1,154 @@
-import { sql } from "drizzle-orm";
-import { pgTable, text, varchar } from "drizzle-orm/pg-core";
+
+import { pgTable, text, serial, integer, boolean, timestamp, jsonb } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
+import { relations } from "drizzle-orm";
 
-export const users = pgTable("users", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+// === TABLE DEFINITIONS ===
+
+// 1. Configurações (Microsoft 365 Credentials)
+export const configs = pgTable("configs", {
+  id: serial("id").primaryKey(),
+  method: text("method").notNull().default("graph"), // 'smtp' | 'graph'
+  senderEmail: text("sender_email").notNull(),
+  senderName: text("sender_name").notNull(),
+  // SMTP fields
+  smtpPassword: text("smtp_password"),
+  // Graph API fields
+  graphTenantId: text("graph_tenant_id"),
+  graphClientId: text("graph_client_id"),
+  graphClientSecret: text("graph_client_secret"),
+  updatedAt: timestamp("updated_at").defaultNow(),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+// 2. Leads (Contatos)
+export const leads = pgTable("leads", {
+  id: serial("id").primaryKey(),
+  name: text("name"),
+  email: text("email").notNull().unique(),
+  company: text("company"),
+  phone: text("phone"),
+  tags: text("tags").array(), // PostgreSQL array of strings
+  status: text("status").notNull().default("active"), // 'active' | 'inactive'
+  importedAt: timestamp("imported_at").defaultNow(),
 });
 
-export type InsertUser = z.infer<typeof insertUserSchema>;
-export type User = typeof users.$inferSelect;
+// 3. Templates (Email HTML)
+export const templates = pgTable("templates", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  subject: text("subject").notNull(),
+  htmlContent: text("html_content").notNull(), // Full HTML string
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// 4. Campanhas (Campaigns)
+export const campaigns = pgTable("campaigns", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  templateId: integer("template_id").references(() => templates.id).notNull(),
+  subject: text("subject").notNull(),
+  senderName: text("sender_name"), // Override default if needed
+  status: text("status").notNull().default("draft"), // 'draft' | 'running' | 'paused' | 'completed' | 'failed'
+  
+  // Selection criteria (snapshot of filter used)
+  targetTags: text("target_tags").array(),
+  
+  // Stats
+  totalLeads: integer("total_leads").default(0),
+  sentCount: integer("sent_count").default(0),
+  failedCount: integer("failed_count").default(0),
+  
+  // Throttling config
+  batchSize: integer("batch_size").default(30),
+  batchInterval: integer("batch_interval").default(60), // seconds
+  
+  scheduledFor: timestamp("scheduled_for"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// 5. Envios (Logs)
+export const campaignLogs = pgTable("campaign_logs", {
+  id: serial("id").primaryKey(),
+  campaignId: integer("campaign_id").references(() => campaigns.id).notNull(),
+  leadId: integer("lead_id").references(() => leads.id),
+  email: text("email").notNull(), // Snapshot of email address
+  status: text("status").notNull(), // 'pending' | 'sent' | 'failed'
+  errorMsg: text("error_msg"),
+  sentAt: timestamp("sent_at"),
+  attemptCount: integer("attempt_count").default(0),
+});
+
+// === RELATIONS ===
+export const campaignsRelations = relations(campaigns, ({ one, many }) => ({
+  template: one(templates, {
+    fields: [campaigns.templateId],
+    references: [templates.id],
+  }),
+  logs: many(campaignLogs),
+}));
+
+export const logsRelations = relations(campaignLogs, ({ one }) => ({
+  campaign: one(campaigns, {
+    fields: [campaignLogs.campaignId],
+    references: [campaigns.id],
+  }),
+  lead: one(leads, {
+    fields: [campaignLogs.leadId],
+    references: [leads.id],
+  }),
+}));
+
+
+// === SCHEMAS ===
+
+export const insertConfigSchema = createInsertSchema(configs).omit({ id: true, updatedAt: true });
+export const insertLeadSchema = createInsertSchema(leads).omit({ id: true, importedAt: true });
+export const insertTemplateSchema = createInsertSchema(templates).omit({ id: true, createdAt: true });
+export const insertCampaignSchema = createInsertSchema(campaigns).omit({ 
+  id: true, 
+  createdAt: true,
+  sentCount: true,
+  failedCount: true
+});
+
+// === EXPLICIT TYPES ===
+
+export type Config = typeof configs.$inferSelect;
+export type InsertConfig = z.infer<typeof insertConfigSchema>;
+
+export type Lead = typeof leads.$inferSelect;
+export type InsertLead = z.infer<typeof insertLeadSchema>;
+
+export type Template = typeof templates.$inferSelect;
+export type InsertTemplate = z.infer<typeof insertTemplateSchema>;
+
+export type Campaign = typeof campaigns.$inferSelect;
+export type InsertCampaign = z.infer<typeof insertCampaignSchema>;
+
+export type CampaignLog = typeof campaignLogs.$inferSelect;
+
+// Request Types
+export type CreateLeadRequest = InsertLead;
+export type UpdateLeadRequest = Partial<InsertLead>;
+export type BulkActionRequest = { ids: number[], action: 'delete' | 'tag' | 'status', value?: string };
+
+export type CreateCampaignRequest = InsertCampaign;
+export type UpdateCampaignRequest = Partial<InsertCampaign>;
+
+export type TestConnectionRequest = { email: string }; // Send test email to this address
+
+// Response Types
+export type LeadsListResponse = Lead[];
+export type CampaignStats = {
+  total: number;
+  sent: number;
+  failed: number;
+  progress: number;
+};
+
+// WebSocket Events
+export const WS_EVENTS = {
+  CAMPAIGN_UPDATE: 'campaign_update', // Progress updates
+  IMPORT_PROGRESS: 'import_progress',
+} as const;
