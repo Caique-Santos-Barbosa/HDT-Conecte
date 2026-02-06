@@ -1,6 +1,7 @@
 import { useCampaigns, useCreateCampaign, useUpdateCampaign, useDeleteCampaign, useCampaignAction } from "@/hooks/use-campaigns";
 import { useTemplates } from "@/hooks/use-templates";
 import { useAllTags, useLeads } from "@/hooks/use-leads";
+import { useConfig } from "@/hooks/use-config";
 import { useState, useEffect, useRef } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { Link } from "wouter";
@@ -215,7 +216,7 @@ function CampaignDialog({
                 </SelectContent>
               </Select>
             </div>
-            <Button className="w-full" onClick={() => setStep(2)} data-testid="button-campaign-next-1">Próximo</Button>
+            <Button className="w-full" onClick={() => setStep(2)} data-testid="button-campaign-next-1">Pr&#xF3;ximo</Button>
           </div>
         )}
 
@@ -223,7 +224,7 @@ function CampaignDialog({
           <div className="space-y-4">
             <div className="space-y-2">
               <Label>Tags de Destino</Label>
-              <p className="text-xs text-muted-foreground">Selecione as tags dos leads que receberão esta campanha. Deixe vazio para enviar a todos.</p>
+              <p className="text-xs text-muted-foreground">Selecione as tags dos leads que receber&#xe3;o esta campanha. Deixe vazio para enviar a todos.</p>
               {formData.targetTags && formData.targetTags.length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
                   {formData.targetTags.map(tag => (
@@ -254,7 +255,7 @@ function CampaignDialog({
             </div>
             {leadCount !== null && (
               <p className="text-sm text-muted-foreground" data-testid="text-step2-lead-count">
-                {leadCount.toLocaleString("pt-BR")} lead(s) serão incluídos nesta campanha
+                {leadCount.toLocaleString("pt-BR")} lead(s) ser&#xe3;o inclu&#xed;dos nesta campanha
               </p>
             )}
             <div className="space-y-2">
@@ -306,7 +307,7 @@ function CampaignDialog({
                 <span className="text-lg font-bold" data-testid="text-lead-count">
                   {leadCount !== null ? leadCount.toLocaleString("pt-BR") : <Loader2 className="inline w-4 h-4 animate-spin" />}
                 </span>
-                <span className="text-muted-foreground ml-1">destinatários</span>
+                <span className="text-muted-foreground ml-1">destinat&#xe1;rios</span>
               </div>
             </div>
             <div className="flex gap-2">
@@ -318,7 +319,7 @@ function CampaignDialog({
                 data-testid="button-campaign-save"
               >
                 {isPending && <Loader2 className="animate-spin mr-2 w-4 h-4" />}
-                {isEditing ? "Salvar Alterações" : "Criar Campanha"}
+                {isEditing ? "Salvar Altera\u00e7\u00f5es" : "Criar Campanha"}
               </Button>
             </div>
           </div>
@@ -330,16 +331,13 @@ function CampaignDialog({
 
 export default function Campaigns() {
   const { data: campaigns, isLoading } = useCampaigns();
+  const { data: config } = useConfig();
   const campaignAction = useCampaignAction();
   const deleteCampaign = useDeleteCampaign();
   const { toast } = useToast();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingCampaign, setEditingCampaign] = useState<Campaign | null>(null);
   const [resendConfirm, setResendConfirm] = useState<Campaign | null>(null);
-  const [resendName, setResendName] = useState("");
-
-  const [startConfirm, setStartConfirm] = useState<Campaign | null>(null);
-  const [startName, setStartName] = useState("");
 
   const handleAction = (id: number, action: 'pause' | 'cancel') => {
     const actionLabels: Record<string, string> = { pause: 'pausada', cancel: 'cancelada' };
@@ -350,34 +348,30 @@ export default function Campaigns() {
   };
 
   const handleStartCampaign = (campaign: Campaign) => {
-    setStartConfirm(campaign);
-    setStartName("");
-  };
-
-  const confirmStart = () => {
-    if (!startConfirm || !startName.trim()) return;
-    campaignAction.mutate({ id: startConfirm.id, action: 'start', body: { sentBy: startName.trim() } }, {
-      onSuccess: () => {
-        toast({ title: "Campanha iniciada" });
-        setStartConfirm(null);
-        setStartName("");
-      },
+    if (!config?.userName) {
+      toast({ variant: "destructive", title: "Nome n\u00e3o configurado", description: "V\u00e1 em Configura\u00e7\u00f5es e preencha seu nome antes de disparar campanhas." });
+      return;
+    }
+    campaignAction.mutate({ id: campaign.id, action: 'start' }, {
+      onSuccess: () => toast({ title: "Campanha iniciada" }),
       onError: (err) => toast({ variant: "destructive", title: "Erro", description: err.message }),
     });
   };
 
   const handleResend = (campaign: Campaign) => {
+    if (!config?.userName) {
+      toast({ variant: "destructive", title: "Nome n\u00e3o configurado", description: "V\u00e1 em Configura\u00e7\u00f5es e preencha seu nome antes de reenviar campanhas." });
+      return;
+    }
     setResendConfirm(campaign);
-    setResendName("");
   };
 
   const confirmResend = () => {
-    if (!resendConfirm || !resendName.trim()) return;
-    campaignAction.mutate({ id: resendConfirm.id, action: 'resend', body: { sentBy: resendName.trim() } }, {
+    if (!resendConfirm) return;
+    campaignAction.mutate({ id: resendConfirm.id, action: 'resend' }, {
       onSuccess: () => {
         toast({ title: "Campanha reenviada" });
         setResendConfirm(null);
-        setResendName("");
       },
       onError: (err) => {
         toast({ variant: "destructive", title: "Erro", description: err.message });
@@ -388,7 +382,7 @@ export default function Campaigns() {
   const handleDelete = (id: number) => {
     if (confirm("Tem certeza que deseja excluir esta campanha e todos os seus logs de envio?")) {
       deleteCampaign.mutate(id, {
-        onSuccess: () => toast({ title: "Campanha excluída" }),
+        onSuccess: () => toast({ title: "Campanha exclu\u00edda" }),
         onError: (err) => toast({ variant: "destructive", title: "Erro", description: err.message }),
       });
     }
@@ -432,7 +426,7 @@ export default function Campaigns() {
          </div>
       ) : campaigns?.length === 0 ? (
         <div className="text-center py-16 text-muted-foreground">
-          Nenhuma campanha encontrada. Crie sua primeira campanha para começar.
+          Nenhuma campanha encontrada. Crie sua primeira campanha para come\u00e7ar.
         </div>
       ) : (
         <div className="grid gap-4">
@@ -534,38 +528,6 @@ export default function Campaigns() {
         </div>
       )}
 
-      <Dialog open={!!startConfirm} onOpenChange={(open) => { if (!open) setStartConfirm(null); }}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Iniciar Campanha</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <p className="text-sm text-muted-foreground">
-              Informe seu nome para registrar quem disparou esta campanha.
-            </p>
-            <div className="space-y-2">
-              <Label>Seu Nome</Label>
-              <Input
-                value={startName}
-                onChange={e => setStartName(e.target.value)}
-                placeholder="Ex: Jo\u00e3o Silva"
-                data-testid="input-start-sentby"
-                onKeyDown={e => { if (e.key === 'Enter' && startName.trim()) confirmStart(); }}
-              />
-            </div>
-            <div className="flex gap-2">
-              <Button variant="outline" className="flex-1" onClick={() => setStartConfirm(null)} data-testid="button-cancel-start">
-                Cancelar
-              </Button>
-              <Button className="flex-1" onClick={confirmStart} disabled={!startName.trim() || campaignAction.isPending} data-testid="button-confirm-start">
-                {campaignAction.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-                <Play className="w-4 h-4 mr-2" /> Iniciar Envio
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-
       <Dialog open={!!resendConfirm} onOpenChange={(open) => { if (!open) setResendConfirm(null); }}>
         <DialogContent>
           <DialogHeader>
@@ -575,34 +537,24 @@ export default function Campaigns() {
             <div className="flex items-start gap-3 p-3 rounded-md bg-destructive/10 border border-destructive/20">
               <AlertTriangle className="w-5 h-5 text-destructive mt-0.5 shrink-0" />
               <div className="space-y-1">
-                <p className="text-sm font-medium">Esta campanha j\u00e1 foi enviada!</p>
+                <p className="text-sm font-medium">Esta campanha j&#xe1; foi enviada!</p>
                 <p className="text-xs text-muted-foreground">
-                  A campanha "<span className="font-semibold">{resendConfirm?.name}</span>" j\u00e1 foi enviada para{" "}
-                  <span className="font-semibold">{resendConfirm?.sentCount?.toLocaleString("pt-BR")}</span> destinat\u00e1rio(s).
+                  A campanha "<span className="font-semibold">{resendConfirm?.name}</span>" j&#xe1; foi enviada para{" "}
+                  <span className="font-semibold">{resendConfirm?.sentCount?.toLocaleString("pt-BR")}</span> destinat&#xe1;rio(s).
                   {resendConfirm?.sentBy && (
                     <> Disparada por <span className="font-semibold">{resendConfirm.sentBy}</span>.</>
                   )}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  Ao reenviar, todos os logs anteriores ser\u00e3o apagados e a campanha ser\u00e1 enviada novamente para todos os leads.
+                  Ao reenviar, todos os logs anteriores ser&#xe3;o apagados e a campanha ser&#xe1; enviada novamente para todos os leads.
                 </p>
               </div>
-            </div>
-            <div className="space-y-2">
-              <Label>Seu Nome (obrigat\u00f3rio)</Label>
-              <Input
-                value={resendName}
-                onChange={e => setResendName(e.target.value)}
-                placeholder="Ex: Jo\u00e3o Silva"
-                data-testid="input-resend-sentby"
-                onKeyDown={e => { if (e.key === 'Enter' && resendName.trim()) confirmResend(); }}
-              />
             </div>
             <div className="flex gap-2">
               <Button variant="outline" className="flex-1" onClick={() => setResendConfirm(null)} data-testid="button-cancel-resend">
                 Cancelar
               </Button>
-              <Button variant="destructive" className="flex-1" onClick={confirmResend} disabled={!resendName.trim() || campaignAction.isPending} data-testid="button-confirm-resend">
+              <Button variant="destructive" className="flex-1" onClick={confirmResend} disabled={campaignAction.isPending} data-testid="button-confirm-resend">
                 {campaignAction.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
                 <RefreshCw className="w-4 h-4 mr-2" /> Confirmar Reenvio
               </Button>

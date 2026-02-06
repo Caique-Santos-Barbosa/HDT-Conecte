@@ -24,6 +24,7 @@ export default function Config() {
     resolver: zodResolver(insertConfigSchema),
     defaultValues: {
       method: "graph",
+      userName: "",
       senderName: "",
       senderEmail: "",
       smtpHost: "",
@@ -40,6 +41,7 @@ export default function Config() {
     if (config) {
       form.reset({
         method: config.method as "smtp" | "graph",
+        userName: config.userName || "",
         senderName: config.senderName,
         senderEmail: config.senderEmail,
         smtpHost: config.smtpHost || "",
@@ -101,6 +103,29 @@ export default function Config() {
 
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+          <Card className="border-border/40 bg-card/50 backdrop-blur-sm">
+            <CardHeader>
+              <CardTitle>Identificação do Usuário</CardTitle>
+              <CardDescription>Seu nome será registrado automaticamente ao disparar campanhas.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <FormField
+                control={form.control}
+                name="userName"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Seu Nome</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Ex: João Silva" {...field} value={field.value || ''} data-testid="input-user-name" />
+                    </FormControl>
+                    <FormDescription>Este nome será usado para identificar quem disparou cada campanha.</FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </CardContent>
+          </Card>
+
           <Card className="border-border/40 bg-card/50 backdrop-blur-sm">
             <CardHeader>
               <CardTitle>Informações do Remetente</CardTitle>
