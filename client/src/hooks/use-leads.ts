@@ -34,7 +34,10 @@ export function useCreateLead() {
       if (!res.ok) throw new Error("Failed to create lead");
       return api.leads.create.responses[201].parse(await res.json());
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.leads.list.path] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.leads.list.path] });
+      queryClient.invalidateQueries({ queryKey: [api.leads.tags.path] });
+    },
   });
 }
 
@@ -52,7 +55,10 @@ export function useUpdateLead() {
       if (!res.ok) throw new Error("Failed to update lead");
       return api.leads.update.responses[200].parse(await res.json());
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.leads.list.path] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.leads.list.path] });
+      queryClient.invalidateQueries({ queryKey: [api.leads.tags.path] });
+    },
   });
 }
 
@@ -67,7 +73,10 @@ export function useDeleteLead() {
       });
       if (!res.ok) throw new Error("Failed to delete lead");
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.leads.list.path] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.leads.list.path] });
+      queryClient.invalidateQueries({ queryKey: [api.leads.tags.path] });
+    },
   });
 }
 
@@ -84,7 +93,10 @@ export function useBulkLeads() {
       if (!res.ok) throw new Error("Failed to perform bulk action");
       return api.leads.bulk.responses[200].parse(await res.json());
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.leads.list.path] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.leads.list.path] });
+      queryClient.invalidateQueries({ queryKey: [api.leads.tags.path] });
+    },
   });
 }
 

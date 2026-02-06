@@ -581,34 +581,79 @@ function LeadDialog({ editLead, open, onOpenChange }: { editLead?: Lead | null; 
 
 function TagsField({ form }: { form: any }) {
   const [newTag, setNewTag] = useState("");
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const suggestionsRef = useRef<HTMLDivElement>(null);
+  const { data: allSystemTags = [] } = useAllTags();
   const tags: string[] = form.watch("tags") || [];
 
-  const addTag = () => {
-    const tag = newTag.trim();
+  const filteredSuggestions = allSystemTags.filter(
+    (t) => !tags.includes(t) && t.toLowerCase().includes(newTag.toLowerCase())
+  );
+
+  const addTag = (tagValue?: string) => {
+    const tag = (tagValue || newTag).trim();
     if (tag && !tags.includes(tag)) {
       form.setValue("tags", [...tags, tag]);
     }
     setNewTag("");
+    setShowSuggestions(false);
   };
 
   const removeTag = (tagToRemove: string) => {
     form.setValue("tags", tags.filter(t => t !== tagToRemove));
   };
 
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (
+        suggestionsRef.current && !suggestionsRef.current.contains(e.target as Node) &&
+        inputRef.current && !inputRef.current.contains(e.target as Node)
+      ) {
+        setShowSuggestions(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
   return (
     <div className="space-y-2">
       <label className="text-sm font-medium">Tags</label>
-      <div className="flex gap-2">
-        <Input 
-          value={newTag} 
-          onChange={e => setNewTag(e.target.value)} 
-          placeholder="Adicionar tag..." 
-          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addTag(); } }}
-          data-testid="input-lead-tag"
-        />
-        <Button type="button" variant="outline" size="icon" onClick={addTag} data-testid="button-add-tag">
-          <Tag className="w-4 h-4" />
-        </Button>
+      <div className="relative">
+        <div className="flex gap-2">
+          <Input 
+            ref={inputRef}
+            value={newTag} 
+            onChange={e => { setNewTag(e.target.value); setShowSuggestions(true); }} 
+            placeholder="Adicionar tag..." 
+            onFocus={() => setShowSuggestions(true)}
+            onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addTag(); } else if (e.key === 'Escape') { setShowSuggestions(false); } }}
+            data-testid="input-lead-tag"
+          />
+          <Button type="button" variant="outline" size="icon" onClick={() => addTag()} data-testid="button-add-tag">
+            <Tag className="w-4 h-4" />
+          </Button>
+        </div>
+        {showSuggestions && filteredSuggestions.length > 0 && (
+          <div
+            ref={suggestionsRef}
+            className="absolute z-50 top-full left-0 right-10 mt-1 max-h-40 overflow-y-auto rounded-md border border-border bg-popover shadow-md"
+            data-testid="dropdown-tag-suggestions"
+          >
+            {filteredSuggestions.map(tag => (
+              <button
+                key={tag}
+                type="button"
+                className="w-full text-left px-3 py-2 text-sm hover-elevate cursor-pointer"
+                onClick={() => addTag(tag)}
+                data-testid={`suggestion-tag-${tag}`}
+              >
+                {tag}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
       {tags.length > 0 && (
         <div className="flex gap-1 flex-wrap">
