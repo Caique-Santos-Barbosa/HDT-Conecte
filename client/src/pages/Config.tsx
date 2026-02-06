@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Loader2, CheckCircle2, AlertCircle } from "lucide-react";
+import { Loader2, CheckCircle2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
@@ -33,7 +33,6 @@ export default function Config() {
     },
   });
 
-  // Sync form with data
   useEffect(() => {
     if (config) {
       form.reset({
@@ -53,14 +52,14 @@ export default function Config() {
     updateConfig.mutate(data, {
       onSuccess: () => {
         toast({
-          title: "Configuration Saved",
-          description: "Your settings have been updated successfully.",
+          title: "Configuração salva",
+          description: "Suas configurações foram atualizadas com sucesso.",
         });
       },
       onError: (err) => {
         toast({
           variant: "destructive",
-          title: "Error",
+          title: "Erro",
           description: err.message,
         });
       },
@@ -70,12 +69,12 @@ export default function Config() {
   const handleTest = () => {
     const email = form.getValues("senderEmail");
     if (!email) {
-      toast({ variant: "destructive", title: "Missing Email", description: "Please save a sender email first." });
+      toast({ variant: "destructive", title: "Email ausente", description: "Salve um email de remetente primeiro." });
       return;
     }
     testConnection.mutate({ email }, {
-      onSuccess: () => toast({ title: "Success", description: "Test email sent successfully!" }),
-      onError: (err) => toast({ variant: "destructive", title: "Failed", description: err.message }),
+      onSuccess: () => toast({ title: "Sucesso", description: "Email de teste enviado com sucesso!" }),
+      onError: (err) => toast({ variant: "destructive", title: "Falha", description: err.message }),
     });
   };
 
@@ -84,16 +83,16 @@ export default function Config() {
   return (
     <div className="max-w-3xl mx-auto space-y-8">
       <div>
-        <h2 className="text-3xl font-bold font-display text-gradient-primary">Settings</h2>
-        <p className="text-muted-foreground mt-2">Configure your email provider and connection settings.</p>
+        <h2 className="text-3xl font-bold font-display text-gradient-primary">Configurações</h2>
+        <p className="text-muted-foreground mt-2">Configure seu provedor de email e credenciais de conexão.</p>
       </div>
 
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
           <Card className="border-border/40 bg-card/50 backdrop-blur-sm">
             <CardHeader>
-              <CardTitle>Sender Information</CardTitle>
-              <CardDescription>How you will appear to recipients.</CardDescription>
+              <CardTitle>Informações do Remetente</CardTitle>
+              <CardDescription>Como você aparecerá para os destinatários.</CardDescription>
             </CardHeader>
             <CardContent className="grid gap-6 md:grid-cols-2">
               <FormField
@@ -101,9 +100,9 @@ export default function Config() {
                 name="senderName"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Sender Name</FormLabel>
+                    <FormLabel>Nome do Remetente</FormLabel>
                     <FormControl>
-                      <Input placeholder="Acme Corp" {...field} />
+                      <Input placeholder="Sua Empresa" {...field} data-testid="input-sender-name" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -114,9 +113,9 @@ export default function Config() {
                 name="senderEmail"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Sender Email</FormLabel>
+                    <FormLabel>Email do Remetente</FormLabel>
                     <FormControl>
-                      <Input placeholder="newsletter@acme.com" {...field} />
+                      <Input placeholder="newsletter@suaempresa.com" {...field} data-testid="input-sender-email" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -127,8 +126,8 @@ export default function Config() {
 
           <Card className="border-border/40 bg-card/50 backdrop-blur-sm">
             <CardHeader>
-              <CardTitle>Delivery Method</CardTitle>
-              <CardDescription>Choose how emails will be sent.</CardDescription>
+              <CardTitle>Método de Envio</CardTitle>
+              <CardDescription>Escolha como os emails serão enviados.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
               <FormField
@@ -150,8 +149,8 @@ export default function Config() {
                             <RadioGroupItem value="graph" />
                           </FormControl>
                           <FormLabel className="font-normal cursor-pointer flex-1">
-                            <span className="font-semibold block mb-1">Microsoft Graph API (Recommended)</span>
-                            <span className="text-muted-foreground text-xs">Best for Office 365 accounts. Higher deliverability.</span>
+                            <span className="font-semibold block mb-1">Microsoft Graph API (Recomendado)</span>
+                            <span className="text-muted-foreground text-xs">Melhor para contas Office 365. Maior entregabilidade.</span>
                           </FormLabel>
                         </FormItem>
                         <FormItem className="flex items-center space-x-3 space-y-0 rounded-xl border border-border p-4 hover:bg-muted/50 transition-colors">
@@ -160,7 +159,7 @@ export default function Config() {
                           </FormControl>
                           <FormLabel className="font-normal cursor-pointer flex-1">
                             <span className="font-semibold block mb-1">SMTP Relay</span>
-                            <span className="text-muted-foreground text-xs">Standard email protocol. Works with any provider.</span>
+                            <span className="text-muted-foreground text-xs">Protocolo padrão de email. Funciona com qualquer provedor.</span>
                           </FormLabel>
                         </FormItem>
                       </RadioGroup>
@@ -184,7 +183,7 @@ export default function Config() {
                       render={({ field }) => (
                         <FormItem>
                           <FormLabel>Tenant ID</FormLabel>
-                          <FormControl><Input {...field} value={field.value || ''} /></FormControl>
+                          <FormControl><Input {...field} value={field.value || ''} data-testid="input-tenant-id" /></FormControl>
                           <FormMessage />
                         </FormItem>
                       )}
@@ -195,7 +194,7 @@ export default function Config() {
                       render={({ field }) => (
                         <FormItem>
                           <FormLabel>Client ID</FormLabel>
-                          <FormControl><Input {...field} value={field.value || ''} /></FormControl>
+                          <FormControl><Input {...field} value={field.value || ''} data-testid="input-client-id" /></FormControl>
                           <FormMessage />
                         </FormItem>
                       )}
@@ -206,7 +205,7 @@ export default function Config() {
                       render={({ field }) => (
                         <FormItem>
                           <FormLabel>Client Secret</FormLabel>
-                          <FormControl><Input type="password" {...field} value={field.value || ''} /></FormControl>
+                          <FormControl><Input type="password" {...field} value={field.value || ''} data-testid="input-client-secret" /></FormControl>
                           <FormMessage />
                         </FormItem>
                       )}
@@ -219,9 +218,9 @@ export default function Config() {
                       name="smtpPassword"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>SMTP Password</FormLabel>
-                          <FormControl><Input type="password" {...field} value={field.value || ''} /></FormControl>
-                          <FormDescription>Use App Passwords if using Gmail/Outlook.</FormDescription>
+                          <FormLabel>Senha SMTP</FormLabel>
+                          <FormControl><Input type="password" {...field} value={field.value || ''} data-testid="input-smtp-password" /></FormControl>
+                          <FormDescription>Use senhas de aplicativo se estiver usando Gmail/Outlook.</FormDescription>
                           <FormMessage />
                         </FormItem>
                       )}
@@ -233,9 +232,9 @@ export default function Config() {
           </Card>
 
           <div className="flex items-center gap-4">
-            <Button type="submit" disabled={updateConfig.isPending} className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-primary/20">
+            <Button type="submit" disabled={updateConfig.isPending} className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-primary/20" data-testid="button-save-config">
               {updateConfig.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Save Configuration
+              Salvar Configuração
             </Button>
             
             <Button 
@@ -243,13 +242,14 @@ export default function Config() {
               variant="outline" 
               onClick={handleTest}
               disabled={testConnection.isPending}
+              data-testid="button-test-connection"
             >
               {testConnection.isPending ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               ) : (
                 <CheckCircle2 className="mr-2 h-4 w-4" />
               )}
-              Test Connection
+              Testar Conexão
             </Button>
           </div>
         </form>

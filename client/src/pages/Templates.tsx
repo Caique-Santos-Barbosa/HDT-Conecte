@@ -23,9 +23,9 @@ function CreateTemplateDialog() {
       onSuccess: () => {
         setOpen(false);
         setName(""); setSubject(""); setContent("");
-        toast({ title: "Template Created" });
+        toast({ title: "Modelo criado" });
       },
-      onError: () => toast({ variant: "destructive", title: "Failed to create template" }),
+      onError: () => toast({ variant: "destructive", title: "Falha ao criar modelo" }),
     });
   };
 
@@ -44,27 +44,27 @@ function CreateTemplateDialog() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button className="gap-2 bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-primary/20">
-          <Plus className="w-4 h-4" /> New Template
+        <Button className="gap-2 bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-primary/20" data-testid="button-new-template">
+          <Plus className="w-4 h-4" /> Novo Modelo
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-[600px]">
         <DialogHeader>
-          <DialogTitle>Create Email Template</DialogTitle>
+          <DialogTitle>Criar Modelo de Email</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid gap-2">
-            <Label>Template Name</Label>
-            <Input value={name} onChange={e => setName(e.target.value)} required placeholder="e.g. Monthly Newsletter" />
+            <Label>Nome do Modelo</Label>
+            <Input value={name} onChange={e => setName(e.target.value)} required placeholder="Ex: Newsletter Mensal" data-testid="input-template-name" />
           </div>
           <div className="grid gap-2">
-            <Label>Email Subject</Label>
-            <Input value={subject} onChange={e => setSubject(e.target.value)} required placeholder="Subject line..." />
+            <Label>Assunto do Email</Label>
+            <Input value={subject} onChange={e => setSubject(e.target.value)} required placeholder="Linha de assunto..." data-testid="input-template-subject" />
           </div>
           <div className="grid gap-2">
-            <Label>HTML Content</Label>
+            <Label>Conteúdo HTML</Label>
             <div className="flex items-center gap-2 mb-2">
-              <Input type="file" accept=".html" onChange={handleFileUpload} className="text-xs" />
+              <Input type="file" accept=".html" onChange={handleFileUpload} className="text-xs" data-testid="input-template-file" />
             </div>
             <Textarea 
               value={content} 
@@ -72,10 +72,11 @@ function CreateTemplateDialog() {
               required 
               className="font-mono text-xs h-[200px]" 
               placeholder="<html>...</html>"
+              data-testid="textarea-template-content"
             />
           </div>
-          <Button type="submit" className="w-full" disabled={createTemplate.isPending}>
-            {createTemplate.isPending ? <Loader2 className="animate-spin mr-2 w-4 h-4" /> : "Save Template"}
+          <Button type="submit" className="w-full" disabled={createTemplate.isPending} data-testid="button-save-template">
+            {createTemplate.isPending ? <Loader2 className="animate-spin mr-2 w-4 h-4" /> : "Salvar Modelo"}
           </Button>
         </form>
       </DialogContent>
@@ -87,11 +88,11 @@ function PreviewDialog({ content }: { content: string }) {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className="gap-2"><Eye className="w-4 h-4" /> Preview</Button>
+        <Button variant="outline" size="sm" className="gap-2" data-testid="button-preview-template"><Eye className="w-4 h-4" /> Visualizar</Button>
       </DialogTrigger>
       <DialogContent className="max-w-[800px] h-[80vh]">
         <DialogHeader>
-          <DialogTitle>Template Preview</DialogTitle>
+          <DialogTitle>Pré-visualização do Modelo</DialogTitle>
         </DialogHeader>
         <div className="w-full h-full bg-white rounded-lg overflow-hidden border">
           <iframe 
@@ -112,9 +113,9 @@ export default function Templates() {
   const { toast } = useToast();
 
   const handleDelete = (id: number) => {
-    if (confirm("Delete this template?")) {
+    if (confirm("Excluir este modelo?")) {
       deleteTemplate.mutate(id, {
-        onSuccess: () => toast({ title: "Deleted" }),
+        onSuccess: () => toast({ title: "Modelo excluído" }),
       });
     }
   };
@@ -123,8 +124,8 @@ export default function Templates() {
     <div className="space-y-8">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-3xl font-bold font-display text-gradient-primary">Templates</h2>
-          <p className="text-muted-foreground mt-2">Manage your HTML email designs.</p>
+          <h2 className="text-3xl font-bold font-display text-gradient-primary">Modelos de Email</h2>
+          <p className="text-muted-foreground mt-2">Gerencie seus modelos de email HTML.</p>
         </div>
         <CreateTemplateDialog />
       </div>
@@ -136,7 +137,7 @@ export default function Templates() {
       ) : (
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {templates?.map(template => (
-            <Card key={template.id} className="border-border/40 bg-card/50 backdrop-blur-sm hover:border-primary/50 transition-colors group">
+            <Card key={template.id} className="border-border/40 bg-card/50 backdrop-blur-sm hover:border-primary/50 transition-colors group" data-testid={`card-template-${template.id}`}>
               <CardHeader>
                 <CardTitle>{template.name}</CardTitle>
                 <p className="text-sm text-muted-foreground line-clamp-1">{template.subject}</p>
@@ -153,6 +154,7 @@ export default function Templates() {
                   size="sm" 
                   className="text-muted-foreground hover:text-destructive"
                   onClick={() => handleDelete(template.id)}
+                  data-testid={`button-delete-template-${template.id}`}
                 >
                   <Trash2 className="w-4 h-4" />
                 </Button>

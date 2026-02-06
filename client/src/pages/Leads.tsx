@@ -27,23 +27,23 @@ function ImportDialog() {
 
     importLeads.mutate(formData, {
       onSuccess: (data) => {
-        toast({ title: "Import Successful", description: `Imported ${data.imported} leads. ${data.duplicates} duplicates skipped.` });
+        toast({ title: "Importação concluída", description: `${data.imported} contatos importados. ${data.duplicates} duplicados ignorados.` });
         setOpen(false);
       },
-      onError: (err) => toast({ variant: "destructive", title: "Import Failed", description: err.message }),
+      onError: (err) => toast({ variant: "destructive", title: "Falha na importação", description: err.message }),
     });
   };
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" className="gap-2">
-          <Upload className="w-4 h-4" /> Import CSV
+        <Button variant="outline" className="gap-2" data-testid="button-import-leads">
+          <Upload className="w-4 h-4" /> Importar
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Import Leads</DialogTitle>
+          <DialogTitle>Importar Contatos</DialogTitle>
         </DialogHeader>
         <div className="grid gap-4 py-4">
           <div className="flex items-center justify-center w-full">
@@ -54,12 +54,12 @@ function ImportDialog() {
                 ) : (
                   <>
                     <Upload className="w-8 h-8 mb-3 text-muted-foreground" />
-                    <p className="mb-2 text-sm text-muted-foreground"><span className="font-semibold">Click to upload</span> or drag and drop</p>
-                    <p className="text-xs text-muted-foreground">CSV files only</p>
+                    <p className="mb-2 text-sm text-muted-foreground"><span className="font-semibold">Clique para enviar</span> ou arraste e solte</p>
+                    <p className="text-xs text-muted-foreground">CSV, XLSX, TXT ou JSON</p>
                   </>
                 )}
               </div>
-              <input type="file" accept=".csv" className="hidden" onChange={handleFile} disabled={importLeads.isPending} />
+              <input type="file" accept=".csv,.xlsx,.xls,.txt,.json" className="hidden" onChange={handleFile} disabled={importLeads.isPending} data-testid="input-import-file" />
             </label>
           </div>
         </div>
@@ -90,22 +90,22 @@ function CreateLeadDialog() {
       onSuccess: () => {
         setOpen(false);
         form.reset();
-        toast({ title: "Lead Created", description: "Successfully added new lead." });
+        toast({ title: "Contato criado", description: "Novo contato adicionado com sucesso." });
       },
-      onError: (err) => toast({ variant: "destructive", title: "Error", description: err.message }),
+      onError: (err) => toast({ variant: "destructive", title: "Erro", description: err.message }),
     });
   };
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button className="gap-2 bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-primary/20">
-          <Plus className="w-4 h-4" /> Add Lead
+        <Button className="gap-2 bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-primary/20" data-testid="button-add-lead">
+          <Plus className="w-4 h-4" /> Novo Contato
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Add New Lead</DialogTitle>
+          <DialogTitle>Adicionar Contato</DialogTitle>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -114,8 +114,8 @@ function CreateLeadDialog() {
               name="name"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Name</FormLabel>
-                  <FormControl><Input {...field} value={field.value || ''} /></FormControl>
+                  <FormLabel>Nome</FormLabel>
+                  <FormControl><Input {...field} value={field.value || ''} data-testid="input-lead-name" /></FormControl>
                   <FormMessage />
                 </FormItem>
               )}
@@ -126,7 +126,7 @@ function CreateLeadDialog() {
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Email</FormLabel>
-                  <FormControl><Input {...field} /></FormControl>
+                  <FormControl><Input {...field} data-testid="input-lead-email" /></FormControl>
                   <FormMessage />
                 </FormItem>
               )}
@@ -136,15 +136,15 @@ function CreateLeadDialog() {
               name="company"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Company</FormLabel>
-                  <FormControl><Input {...field} value={field.value || ''} /></FormControl>
+                  <FormLabel>Empresa</FormLabel>
+                  <FormControl><Input {...field} value={field.value || ''} data-testid="input-lead-company" /></FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
-            <Button type="submit" className="w-full" disabled={createLead.isPending}>
+            <Button type="submit" className="w-full" disabled={createLead.isPending} data-testid="button-save-lead">
               {createLead.isPending && <Loader2 className="mr-2 w-4 h-4 animate-spin" />}
-              Save Lead
+              Salvar Contato
             </Button>
           </form>
         </Form>
@@ -160,10 +160,10 @@ export default function Leads() {
   const { toast } = useToast();
 
   const handleDelete = (id: number) => {
-    if (confirm("Are you sure you want to delete this lead?")) {
+    if (confirm("Tem certeza que deseja excluir este contato?")) {
       deleteLead.mutate(id, {
-        onSuccess: () => toast({ title: "Lead Deleted" }),
-        onError: () => toast({ variant: "destructive", title: "Failed to delete" }),
+        onSuccess: () => toast({ title: "Contato excluído" }),
+        onError: () => toast({ variant: "destructive", title: "Falha ao excluir" }),
       });
     }
   };
@@ -172,8 +172,8 @@ export default function Leads() {
     <div className="space-y-8">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h2 className="text-3xl font-bold font-display text-gradient-primary">Leads & Contacts</h2>
-          <p className="text-muted-foreground mt-2">Manage your audience and subscribers.</p>
+          <h2 className="text-3xl font-bold font-display text-gradient-primary">Contatos</h2>
+          <p className="text-muted-foreground mt-2">Gerencie sua lista de contatos e assinantes.</p>
         </div>
         <div className="flex items-center gap-2">
           <ImportDialog />
@@ -185,13 +185,14 @@ export default function Leads() {
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <Input 
-            placeholder="Search leads..." 
+            placeholder="Buscar contatos..." 
             className="pl-9 bg-background/50 border-border/50"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            data-testid="input-search-leads"
           />
         </div>
-        <Button variant="outline" size="icon">
+        <Button variant="outline" size="icon" data-testid="button-filter-leads">
           <Filter className="w-4 h-4" />
         </Button>
       </div>
@@ -200,12 +201,12 @@ export default function Leads() {
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent border-border/40">
-              <TableHead>Name</TableHead>
+              <TableHead>Nome</TableHead>
               <TableHead>Email</TableHead>
-              <TableHead>Company</TableHead>
+              <TableHead>Empresa</TableHead>
               <TableHead>Tags</TableHead>
               <TableHead>Status</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
+              <TableHead className="text-right">Ações</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -218,12 +219,12 @@ export default function Leads() {
             ) : leads?.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={6} className="text-center h-32 text-muted-foreground">
-                  No leads found. Add or import leads to get started.
+                  Nenhum contato encontrado. Adicione ou importe contatos para começar.
                 </TableCell>
               </TableRow>
             ) : (
               leads?.map((lead) => (
-                <TableRow key={lead.id} className="hover:bg-white/5 border-border/40">
+                <TableRow key={lead.id} className="hover:bg-white/5 border-border/40" data-testid={`row-lead-${lead.id}`}>
                   <TableCell className="font-medium">{lead.name || "-"}</TableCell>
                   <TableCell>{lead.email}</TableCell>
                   <TableCell>{lead.company || "-"}</TableCell>
@@ -236,7 +237,7 @@ export default function Leads() {
                   </TableCell>
                   <TableCell>
                     <Badge variant={lead.status === "active" ? "default" : "secondary"} className={lead.status === "active" ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20 hover:bg-emerald-500/20" : ""}>
-                      {lead.status}
+                      {lead.status === "active" ? "Ativo" : "Inativo"}
                     </Badge>
                   </TableCell>
                   <TableCell className="text-right">
@@ -245,6 +246,7 @@ export default function Leads() {
                       size="icon" 
                       className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                       onClick={() => handleDelete(lead.id)}
+                      data-testid={`button-delete-lead-${lead.id}`}
                     >
                       <Trash2 className="w-4 h-4" />
                     </Button>

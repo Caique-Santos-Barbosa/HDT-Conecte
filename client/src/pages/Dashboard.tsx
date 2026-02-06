@@ -14,7 +14,7 @@ function StatCard({ title, value, icon: Icon, color, delay }: any) {
     >
       <Card className="border-border/40 bg-card/50 backdrop-blur-sm overflow-hidden relative group">
         <div className={`absolute inset-0 bg-gradient-to-br ${color} opacity-5 group-hover:opacity-10 transition-opacity duration-500`} />
-        <CardHeader className="flex flex-row items-center justify-between pb-2">
+        <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
           <CardTitle className="text-sm font-medium text-muted-foreground">{title}</CardTitle>
           <div className={`p-2 rounded-lg bg-gradient-to-br ${color} bg-opacity-10`}>
             <Icon className="h-4 w-4 text-white" />
@@ -24,7 +24,7 @@ function StatCard({ title, value, icon: Icon, color, delay }: any) {
           <div className="text-2xl font-bold font-display">{value}</div>
           <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
             <TrendingUp className="w-3 h-3 text-emerald-500" />
-            <span className="text-emerald-500 font-medium">+12%</span> from last month
+            <span className="text-emerald-500 font-medium">+12%</span> desde o mês passado
           </p>
         </CardContent>
       </Card>
@@ -53,34 +53,34 @@ export default function Dashboard() {
   return (
     <div className="space-y-8">
       <div>
-        <h2 className="text-3xl font-bold tracking-tight font-display text-gradient-primary">Dashboard Overview</h2>
-        <p className="text-muted-foreground mt-2">Welcome back! Here's what's happening with your campaigns.</p>
+        <h2 className="text-3xl font-bold tracking-tight font-display text-gradient-primary">Visão Geral</h2>
+        <p className="text-muted-foreground mt-2">Bem-vindo! Aqui está o resumo das suas campanhas.</p>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <StatCard 
-          title="Total Leads" 
+          title="Total de Contatos" 
           value={stats.totalLeads} 
           icon={Users} 
           color="from-blue-500 to-cyan-500"
           delay={0.1}
         />
         <StatCard 
-          title="Active Campaigns" 
+          title="Campanhas Ativas" 
           value={stats.activeCampaigns} 
           icon={Activity} 
           color="from-purple-500 to-pink-500"
           delay={0.2}
         />
         <StatCard 
-          title="Emails Sent" 
+          title="Emails Enviados" 
           value={stats.totalSent.toLocaleString()} 
           icon={Send} 
           color="from-emerald-500 to-green-500"
           delay={0.3}
         />
         <StatCard 
-          title="Templates" 
+          title="Modelos" 
           value={stats.totalTemplates} 
           icon={Mail} 
           color="from-orange-500 to-red-500"
@@ -95,7 +95,7 @@ export default function Dashboard() {
       >
         <Card className="border-border/40 bg-card/50 backdrop-blur-sm">
           <CardHeader>
-            <CardTitle>Email Performance</CardTitle>
+            <CardTitle>Desempenho de Envios</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="h-[350px]">

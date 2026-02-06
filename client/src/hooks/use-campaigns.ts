@@ -1,12 +1,13 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { api, buildUrl, type CreateCampaignRequest } from "@shared/routes";
+import { api, buildUrl } from "@shared/routes";
+import type { InsertCampaign } from "@shared/schema";
 
 export function useCampaigns() {
   return useQuery({
     queryKey: [api.campaigns.list.path],
     queryFn: async () => {
       const res = await fetch(api.campaigns.list.path, { credentials: "include" });
-      if (!res.ok) throw new Error("Failed to fetch campaigns");
+      if (!res.ok) throw new Error("Falha ao buscar campanhas");
       return api.campaigns.list.responses[200].parse(await res.json());
     },
   });
@@ -18,7 +19,7 @@ export function useCampaign(id: number) {
     queryFn: async () => {
       const url = buildUrl(api.campaigns.get.path, { id });
       const res = await fetch(url, { credentials: "include" });
-      if (!res.ok) throw new Error("Failed to fetch campaign details");
+      if (!res.ok) throw new Error("Falha ao buscar detalhes da campanha");
       return api.campaigns.get.responses[200].parse(await res.json());
     },
     refetchInterval: (query) => {
@@ -32,17 +33,38 @@ export function useCampaign(id: number) {
 export function useCreateCampaign() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (data: CreateCampaignRequest) => {
+    mutationFn: async (data: InsertCampaign) => {
       const res = await fetch(api.campaigns.create.path, {
         method: api.campaigns.create.method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
         credentials: "include",
       });
-      if (!res.ok) throw new Error("Failed to create campaign");
+      if (!res.ok) throw new Error("Falha ao criar campanha");
       return api.campaigns.create.responses[201].parse(await res.json());
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.campaigns.list.path] }),
+  });
+}
+
+export function useUpdateCampaign() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: Partial<InsertCampaign> }) => {
+      const url = buildUrl(api.campaigns.update.path, { id });
+      const res = await fetch(url, {
+        method: api.campaigns.update.method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Falha ao atualizar campanha");
+      return api.campaigns.update.responses[200].parse(await res.json());
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: [api.campaigns.list.path] });
+      queryClient.invalidateQueries({ queryKey: [api.campaigns.get.path, variables.id] });
+    },
   });
 }
 
@@ -55,7 +77,7 @@ export function useCampaignAction() {
         method: api.campaigns.action.method,
         credentials: "include",
       });
-      if (!res.ok) throw new Error(`Failed to ${action} campaign`);
+      if (!res.ok) throw new Error(`Falha ao executar ação na campanha`);
       return api.campaigns.action.responses[200].parse(await res.json());
     },
     onSuccess: (_, variables) => {

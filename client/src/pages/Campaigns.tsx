@@ -1,74 +1,122 @@
-import { useCampaigns, useCreateCampaign, useCampaignAction } from "@/hooks/use-campaigns";
+import { useCampaigns, useCreateCampaign, useUpdateCampaign, useCampaignAction } from "@/hooks/use-campaigns";
 import { useTemplates } from "@/hooks/use-templates";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Plus, Play, Pause, ChevronRight } from "lucide-react";
+import { Loader2, Plus, Play, Pause, ChevronRight, Pencil } from "lucide-react";
 import { format } from "date-fns";
 import { Progress } from "@/components/ui/progress";
+import type { Campaign } from "@shared/schema";
 
-function CreateCampaignDialog() {
-  const [open, setOpen] = useState(false);
+const statusLabels: Record<string, string> = {
+  draft: "Rascunho",
+  running: "Em andamento",
+  paused: "Pausada",
+  completed: "Concluída",
+  failed: "Com erros",
+};
+
+interface CampaignFormData {
+  name: string;
+  subject: string;
+  templateId: number;
+  targetTags: string[];
+  batchSize: number;
+  batchInterval: number;
+}
+
+function CampaignDialog({ 
+  editCampaign, 
+  open, 
+  onOpenChange 
+}: { 
+  editCampaign?: Campaign | null; 
+  open: boolean; 
+  onOpenChange: (open: boolean) => void;
+}) {
   const [step, setStep] = useState(1);
   const { data: templates } = useTemplates();
   const createCampaign = useCreateCampaign();
+  const updateCampaign = useUpdateCampaign();
   const { toast } = useToast();
 
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<CampaignFormData>({
     name: "",
     subject: "",
     templateId: 0,
-    targetTags: [] as string[],
+    targetTags: [],
     batchSize: 50,
     batchInterval: 60,
   });
 
-  const handleCreate = () => {
-    createCampaign.mutate(formData, {
-      onSuccess: () => {
-        setOpen(false);
-        setStep(1);
-        setFormData({ name: "", subject: "", templateId: 0, targetTags: [], batchSize: 50, batchInterval: 60 });
-        toast({ title: "Campaign Created" });
-      },
-      onError: (err) => toast({ variant: "destructive", title: "Error", description: err.message }),
-    });
+  useEffect(() => {
+    if (editCampaign) {
+      setFormData({
+        name: editCampaign.name,
+        subject: editCampaign.subject,
+        templateId: editCampaign.templateId,
+        targetTags: editCampaign.targetTags || [],
+        batchSize: editCampaign.batchSize || 50,
+        batchInterval: editCampaign.batchInterval || 60,
+      });
+    } else {
+      setFormData({ name: "", subject: "", templateId: 0, targetTags: [], batchSize: 50, batchInterval: 60 });
+    }
+    setStep(1);
+  }, [editCampaign, open]);
+
+  const handleSave = () => {
+    if (editCampaign) {
+      updateCampaign.mutate({ id: editCampaign.id, data: formData }, {
+        onSuccess: () => {
+          onOpenChange(false);
+          toast({ title: "Campanha atualizada" });
+        },
+        onError: (err) => toast({ variant: "destructive", title: "Erro", description: err.message }),
+      });
+    } else {
+      createCampaign.mutate(formData, {
+        onSuccess: () => {
+          onOpenChange(false);
+          toast({ title: "Campanha criada" });
+        },
+        onError: (err) => toast({ variant: "destructive", title: "Erro", description: err.message }),
+      });
+    }
   };
 
+  const isPending = createCampaign.isPending || updateCampaign.isPending;
+  const isEditing = !!editCampaign;
+
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button className="gap-2 bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-primary/20">
-          <Plus className="w-4 h-4" /> New Campaign
-        </Button>
-      </DialogTrigger>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Create Campaign - Step {step} of 3</DialogTitle>
+          <DialogTitle>{isEditing ? "Editar Campanha" : "Criar Campanha"} - Etapa {step} de 3</DialogTitle>
         </DialogHeader>
         
         {step === 1 && (
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label>Campaign Name</Label>
-              <Input value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} placeholder="Q3 Newsletter" />
+              <Label>Nome da Campanha</Label>
+              <Input value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} placeholder="Ex: Newsletter Q3" data-testid="input-campaign-name" />
             </div>
             <div className="space-y-2">
-              <Label>Subject Line</Label>
-              <Input value={formData.subject} onChange={e => setFormData({...formData, subject: e.target.value})} placeholder="Big news inside..." />
+              <Label>Assunto do Email</Label>
+              <Input value={formData.subject} onChange={e => setFormData({...formData, subject: e.target.value})} placeholder="Grandes novidades..." data-testid="input-campaign-subject" />
             </div>
             <div className="space-y-2">
-              <Label>Template</Label>
-              <Select onValueChange={v => setFormData({...formData, templateId: Number(v)})}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select a template" />
+              <Label>Modelo de Email</Label>
+              <Select value={formData.templateId ? String(formData.templateId) : undefined} onValueChange={v => setFormData({...formData, templateId: Number(v)})}>
+                <SelectTrigger data-testid="select-campaign-template">
+                  <SelectValue placeholder="Selecione um modelo" />
                 </SelectTrigger>
                 <SelectContent>
                   {templates?.map(t => (
@@ -77,38 +125,42 @@ function CreateCampaignDialog() {
                 </SelectContent>
               </Select>
             </div>
-            <Button className="w-full" onClick={() => setStep(2)}>Next</Button>
+            <Button className="w-full" onClick={() => setStep(2)} data-testid="button-campaign-next-1">Próximo</Button>
           </div>
         )}
 
         {step === 2 && (
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label>Target Tags (Comma separated)</Label>
+              <Label>Tags de Destino (separadas por vírgula)</Label>
               <Input 
-                placeholder="vip, newsletter (leave empty for all)" 
+                placeholder="vip, newsletter (deixe vazio para todos)" 
+                value={formData.targetTags?.join(', ') || ''}
                 onChange={e => setFormData({...formData, targetTags: e.target.value.split(',').map(t => t.trim()).filter(Boolean)})}
+                data-testid="input-campaign-tags"
               />
             </div>
             <div className="space-y-2">
-              <Label>Batch Size (Emails per batch)</Label>
+              <Label>Tamanho do Lote (emails por lote)</Label>
               <Input 
                 type="number" 
                 value={formData.batchSize} 
                 onChange={e => setFormData({...formData, batchSize: Number(e.target.value)})} 
+                data-testid="input-campaign-batch-size"
               />
             </div>
             <div className="space-y-2">
-              <Label>Interval (Seconds between batches)</Label>
+              <Label>Intervalo (segundos entre lotes)</Label>
               <Input 
                 type="number" 
                 value={formData.batchInterval} 
                 onChange={e => setFormData({...formData, batchInterval: Number(e.target.value)})} 
+                data-testid="input-campaign-batch-interval"
               />
             </div>
             <div className="flex gap-2">
-              <Button variant="outline" onClick={() => setStep(1)} className="flex-1">Back</Button>
-              <Button onClick={() => setStep(3)} className="flex-1">Review</Button>
+              <Button variant="outline" onClick={() => setStep(1)} className="flex-1" data-testid="button-campaign-back-1">Voltar</Button>
+              <Button onClick={() => setStep(3)} className="flex-1" data-testid="button-campaign-next-2">Revisar</Button>
             </div>
           </div>
         )}
@@ -116,20 +168,24 @@ function CreateCampaignDialog() {
         {step === 3 && (
           <div className="space-y-4">
             <div className="bg-muted/50 p-4 rounded-lg space-y-2 text-sm">
-              <p><span className="font-semibold">Name:</span> {formData.name}</p>
-              <p><span className="font-semibold">Subject:</span> {formData.subject}</p>
-              <p><span className="font-semibold">Template ID:</span> {formData.templateId}</p>
-              <p><span className="font-semibold">Throttling:</span> {formData.batchSize} emails every {formData.batchInterval}s</p>
+              <p><span className="font-semibold">Nome:</span> {formData.name}</p>
+              <p><span className="font-semibold">Assunto:</span> {formData.subject}</p>
+              <p><span className="font-semibold">Modelo:</span> {templates?.find(t => t.id === formData.templateId)?.name || formData.templateId}</p>
+              <p><span className="font-semibold">Controle de envio:</span> {formData.batchSize} emails a cada {formData.batchInterval}s</p>
+              {formData.targetTags && formData.targetTags.length > 0 && (
+                <p><span className="font-semibold">Tags:</span> {formData.targetTags.join(', ')}</p>
+              )}
             </div>
             <div className="flex gap-2">
-              <Button variant="outline" onClick={() => setStep(2)} className="flex-1">Back</Button>
+              <Button variant="outline" onClick={() => setStep(2)} className="flex-1" data-testid="button-campaign-back-2">Voltar</Button>
               <Button 
-                onClick={handleCreate} 
+                onClick={handleSave} 
                 className="flex-1 bg-primary text-primary-foreground"
-                disabled={createCampaign.isPending}
+                disabled={isPending}
+                data-testid="button-campaign-save"
               >
-                {createCampaign.isPending && <Loader2 className="animate-spin mr-2 w-4 h-4" />}
-                Launch Campaign
+                {isPending && <Loader2 className="animate-spin mr-2 w-4 h-4" />}
+                {isEditing ? "Salvar Alterações" : "Criar Campanha"}
               </Button>
             </div>
           </div>
@@ -143,41 +199,70 @@ export default function Campaigns() {
   const { data: campaigns, isLoading } = useCampaigns();
   const campaignAction = useCampaignAction();
   const { toast } = useToast();
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingCampaign, setEditingCampaign] = useState<Campaign | null>(null);
 
   const handleAction = (id: number, action: 'start' | 'pause' | 'cancel') => {
+    const actionLabels: Record<string, string> = { start: 'iniciada', pause: 'pausada', cancel: 'cancelada' };
     campaignAction.mutate({ id, action }, {
-      onSuccess: () => toast({ title: `Campaign ${action}ed` }),
-      onError: (err) => toast({ variant: "destructive", title: "Error", description: err.message }),
+      onSuccess: () => toast({ title: `Campanha ${actionLabels[action]}` }),
+      onError: (err) => toast({ variant: "destructive", title: "Erro", description: err.message }),
     });
+  };
+
+  const handleEdit = (campaign: Campaign) => {
+    setEditingCampaign(campaign);
+    setDialogOpen(true);
+  };
+
+  const handleNew = () => {
+    setEditingCampaign(null);
+    setDialogOpen(true);
   };
 
   return (
     <div className="space-y-8">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-3xl font-bold font-display text-gradient-primary">Campaigns</h2>
-          <p className="text-muted-foreground mt-2">Create, schedule, and track your email blasts.</p>
+          <h2 className="text-3xl font-bold font-display text-gradient-primary">Campanhas</h2>
+          <p className="text-muted-foreground mt-2">Crie, agende e acompanhe seus envios de email.</p>
         </div>
-        <CreateCampaignDialog />
+        <Button 
+          className="gap-2 bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-primary/20"
+          onClick={handleNew}
+          data-testid="button-new-campaign"
+        >
+          <Plus className="w-4 h-4" /> Nova Campanha
+        </Button>
       </div>
+
+      <CampaignDialog 
+        editCampaign={editingCampaign} 
+        open={dialogOpen} 
+        onOpenChange={setDialogOpen} 
+      />
 
       {isLoading ? (
          <div className="space-y-4">
            {[1,2,3].map(i => <div key={i} className="h-24 bg-card/50 rounded-xl animate-pulse" />)}
          </div>
+      ) : campaigns?.length === 0 ? (
+        <div className="text-center py-16 text-muted-foreground">
+          Nenhuma campanha encontrada. Crie sua primeira campanha para começar.
+        </div>
       ) : (
         <div className="grid gap-4">
           {campaigns?.map(campaign => {
-            const progress = campaign.totalLeads > 0 
+            const progress = campaign.totalLeads && campaign.totalLeads > 0 
               ? Math.round(((campaign.sentCount || 0) + (campaign.failedCount || 0)) / campaign.totalLeads * 100) 
               : 0;
 
             return (
-              <Card key={campaign.id} className="border-border/40 bg-card/50 backdrop-blur-sm overflow-hidden">
+              <Card key={campaign.id} className="border-border/40 bg-card/50 backdrop-blur-sm overflow-hidden" data-testid={`card-campaign-${campaign.id}`}>
                 <CardContent className="p-6">
                   <div className="flex flex-col md:flex-row gap-6 md:items-center">
                     <div className="flex-1 space-y-1">
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-3 flex-wrap">
                         <h3 className="font-semibold text-lg">{campaign.name}</h3>
                         <Badge variant={
                           campaign.status === 'running' ? 'default' : 
@@ -185,35 +270,46 @@ export default function Campaigns() {
                         } className={
                           campaign.status === 'running' ? 'bg-blue-500/10 text-blue-400 border-blue-500/20' : ''
                         }>
-                          {campaign.status}
+                          {statusLabels[campaign.status] || campaign.status}
                         </Badge>
                       </div>
                       <p className="text-sm text-muted-foreground">
-                        Subject: {campaign.subject} • Created {format(new Date(campaign.createdAt!), 'MMM d, yyyy')}
+                        Assunto: {campaign.subject} &bull; Criada em {format(new Date(campaign.createdAt!), 'dd/MM/yyyy')}
                       </p>
                     </div>
 
                     <div className="flex-1 md:max-w-xs space-y-2">
                       <div className="flex justify-between text-xs text-muted-foreground">
-                        <span>Progress</span>
+                        <span>Progresso</span>
                         <span>{progress}% ({campaign.sentCount}/{campaign.totalLeads})</span>
                       </div>
                       <Progress value={progress} className="h-2" />
                     </div>
 
                     <div className="flex items-center gap-2">
-                      {campaign.status === 'draft' || campaign.status === 'paused' ? (
-                        <Button size="sm" onClick={() => handleAction(campaign.id, 'start')} disabled={campaignAction.isPending}>
-                          <Play className="w-4 h-4 mr-2" /> Start
+                      {campaign.status === 'draft' && (
+                        <Button 
+                          size="sm" 
+                          variant="outline" 
+                          onClick={() => handleEdit(campaign)} 
+                          data-testid={`button-edit-campaign-${campaign.id}`}
+                        >
+                          <Pencil className="w-4 h-4 mr-2" /> Editar
                         </Button>
-                      ) : campaign.status === 'running' ? (
-                        <Button size="sm" variant="outline" onClick={() => handleAction(campaign.id, 'pause')} disabled={campaignAction.isPending}>
-                          <Pause className="w-4 h-4 mr-2" /> Pause
+                      )}
+                      {(campaign.status === 'draft' || campaign.status === 'paused') && (
+                        <Button size="sm" onClick={() => handleAction(campaign.id, 'start')} disabled={campaignAction.isPending} data-testid={`button-start-campaign-${campaign.id}`}>
+                          <Play className="w-4 h-4 mr-2" /> Iniciar
                         </Button>
-                      ) : null}
+                      )}
+                      {campaign.status === 'running' && (
+                        <Button size="sm" variant="outline" onClick={() => handleAction(campaign.id, 'pause')} disabled={campaignAction.isPending} data-testid={`button-pause-campaign-${campaign.id}`}>
+                          <Pause className="w-4 h-4 mr-2" /> Pausar
+                        </Button>
+                      )}
                       
                       <Link href={`/campaigns/${campaign.id}`}>
-                        <Button variant="ghost" size="icon">
+                        <Button variant="ghost" size="icon" data-testid={`button-detail-campaign-${campaign.id}`}>
                           <ChevronRight className="w-4 h-4" />
                         </Button>
                       </Link>
