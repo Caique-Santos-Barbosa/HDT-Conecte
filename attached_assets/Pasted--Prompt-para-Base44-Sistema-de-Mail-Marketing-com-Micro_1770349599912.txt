@@ -1,0 +1,159 @@
+# Prompt para Base44 — Sistema de Mail Marketing com Microsoft 365
+
+---
+
+## Prompt Principal (copie e cole no Base44):
+
+---
+
+Crie um sistema completo de **Mail Marketing** com interface moderna e profissional, tema escuro (dark mode), com as seguintes funcionalidades:
+
+---
+
+### 1. AUTENTICAÇÃO E CONFIGURAÇÃO MICROSOFT 365
+
+- Tela de configurações onde o usuário informa as credenciais do Microsoft 365 para envio de emails:
+  - **Método 1 — SMTP direto:** campos para email remetente, senha de app (App Password) do Microsoft 365, servidor SMTP (`smtp.office365.com`), porta (`587`), TLS habilitado
+  - **Método 2 — Microsoft Graph API (preferencial):** campos para Tenant ID, Client ID, Client Secret, e email remetente. O sistema usará o endpoint `https://graph.microsoft.com/v1.0/users/{email}/sendMail` para disparar os emails
+- Salvar as credenciais de forma persistente no banco de dados do sistema
+- Botão "Testar Conexão" que envia um email de teste para o próprio remetente validando as configurações
+- **NÃO usar Resend, SendGrid, ou qualquer outro serviço de email.** Todo o envio deve ser feito exclusivamente via Microsoft 365 (SMTP ou Graph API)
+
+---
+
+### 2. GESTÃO DE LEADS (Contatos)
+
+- Página "Leads" com tabela listando todos os leads cadastrados com colunas: Nome, Email, Empresa, Telefone, Tags, Data de importação, Status (ativo/inativo)
+- **Upload de leads** com suporte a múltiplos formatos de arquivo:
+  - **CSV** — parser com detecção automática de delimitador (vírgula, ponto-e-vírgula, tab)
+  - **XLSX / XLS** — leitura de planilhas Excel
+  - **TXT** — extração de emails via regex, um por linha
+  - **JSON** — array de objetos com campos de lead
+  - **VCF (vCard)** — extração de contatos
+- Ao fazer upload, o sistema deve:
+  - Detectar automaticamente as colunas (nome, email, empresa, telefone) usando mapeamento inteligente dos headers
+  - Mostrar preview dos dados antes de importar com opção de mapear colunas manualmente
+  - Validar emails (formato válido, remover duplicados)
+  - Informar quantos leads novos serão importados vs duplicados encontrados
+- Cadastro manual de leads individual (formulário)
+- Edição e exclusão de leads
+- Filtros e busca por nome, email, tag, status
+- Sistema de **Tags/Etiquetas** para segmentar leads (ex: "Clientes", "Prospects", "Webinar Fev", etc.)
+- Seleção em massa (checkbox) para ações em lote: excluir, adicionar tag, mudar status
+- Exportar leads para CSV
+- Contador total de leads ativos
+
+---
+
+### 3. TEMPLATES DE EMAIL HTML
+
+- Página "Templates" para gerenciar modelos de email
+- **Upload de arquivo HTML** completo como template:
+  - O usuário faz upload de um arquivo `.html` (email marketing já pronto com inline CSS, tabelas, imagens base64)
+  - O sistema armazena o HTML completo no banco de dados
+  - Preview renderizado do template (iframe sandbox) para visualizar como o email ficará
+- Campos do template: Nome identificador, Assunto do email, HTML (conteúdo), Data de criação
+- Suporte a **variáveis de personalização** no HTML usando placeholders:
+  - `{{nome}}` → substituído pelo nome do lead
+  - `{{email}}` → substituído pelo email do lead
+  - `{{empresa}}` → substituído pela empresa do lead
+- Lista de templates salvos com opção de duplicar, editar, excluir e pré-visualizar
+- Editor de código HTML integrado (textarea com syntax highlighting ou code editor simples) para ajustes manuais no template
+
+---
+
+### 4. CAMPANHAS / LOTES DE DISPARO
+
+- Página "Campanhas" para criar e gerenciar lotes de envio
+- Criar nova campanha com:
+  - **Nome da campanha** (ex: "Webinar Trilhas de Conhecimento - Fev 2025")
+  - **Selecionar template** de email (dropdown dos templates cadastrados)
+  - **Selecionar leads** para envio:
+    - Filtrar por tags
+    - Selecionar todos os leads ativos
+    - Selecionar leads manualmente (checkbox)
+    - Selecionar por lista/segmento
+  - **Assunto do email** (pode usar variáveis como `{{nome}}`)
+  - **Nome do remetente** que aparecerá no email
+  - **Agendamento**: enviar agora ou agendar data/hora
+  - **Configuração de lote (throttling)**:
+    - Quantidade de emails por lote (ex: 30 emails por vez)
+    - Intervalo entre lotes em segundos (ex: 60 segundos entre cada lote de 30)
+    - Isso é essencial para não estourar os limites do Microsoft 365 (30 mensagens/minuto)
+- Status da campanha: Rascunho, Em andamento, Pausada, Concluída, Com erros
+- **Progresso em tempo real**: barra de progresso mostrando X de Y emails enviados
+- Log detalhado de cada envio: lead, email, status (enviado/falha), timestamp, mensagem de erro se houver
+- Botão de Pausar/Retomar campanha
+- Botão de Cancelar campanha
+
+---
+
+### 5. DASHBOARD / PAINEL PRINCIPAL
+
+- Página inicial com visão geral:
+  - Total de leads cadastrados
+  - Total de templates salvos
+  - Total de campanhas (por status)
+  - Últimas campanhas com status e progresso
+  - Gráfico simples de emails enviados por dia/semana (últimos 30 dias)
+- Cards com métricas rápidas
+- Atalhos para criar nova campanha, importar leads, criar template
+
+---
+
+### 6. REGRAS TÉCNICAS DE ENVIO
+
+- O envio de emails deve ser feito **exclusivamente via Microsoft 365**, usando uma das opções:
+  - **SMTP** (`smtp.office365.com:587` com STARTTLS) enviando o HTML como corpo do email com `Content-Type: text/html`
+  - **Microsoft Graph API** usando `POST https://graph.microsoft.com/v1.0/users/{userId}/sendMail` com token OAuth2 (client_credentials flow), enviando o body com `contentType: "HTML"` e o HTML completo do template
+- O sistema deve respeitar os **rate limits do Microsoft 365**:
+  - Máximo 30 mensagens por minuto por mailbox
+  - Máximo 10.000 destinatários por dia
+  - O sistema deve implementar fila com delay automático entre envios
+- Tratar erros de envio (timeout, autenticação, rate limit) com retry automático (até 3 tentativas por email com backoff exponencial)
+- Substituir as variáveis `{{nome}}`, `{{email}}`, `{{empresa}}` no HTML antes de cada envio individual
+
+---
+
+### 7. INTERFACE E DESIGN
+
+- **Dark mode** como tema padrão (fundo escuro `#0a0f1e`, cards `#111827`, texto branco/cinza claro)
+- Sidebar de navegação à esquerda com ícones e labels: Dashboard, Leads, Templates, Campanhas, Configurações
+- Design responsivo (funcionar em desktop e mobile)
+- Notificações toast para ações (sucesso, erro, aviso)
+- Modais de confirmação para ações destrutivas (excluir leads, cancelar campanha)
+- Loading spinners durante operações assíncronas
+- Tabelas com paginação (20 itens por página)
+
+---
+
+### 8. BANCO DE DADOS (Entidades)
+
+Criar as seguintes tabelas/entidades:
+
+**Leads:**
+- id, nome, email (único), empresa, telefone, tags (array de strings), status (ativo/inativo), data_criacao, data_atualizacao
+
+**Templates:**
+- id, nome, assunto, html_content (texto longo para armazenar HTML completo com base64), data_criacao, data_atualizacao
+
+**Campanhas:**
+- id, nome, template_id (referência), assunto, remetente_nome, status (rascunho/em_andamento/pausada/concluida/erro), total_leads, enviados, falhas, config_lote_tamanho, config_lote_intervalo, agendamento, data_criacao, data_atualizacao
+
+**Envios (Log):**
+- id, campanha_id (referência), lead_id (referência), email_destinatario, status (pendente/enviado/falha), tentativas, erro_msg, data_envio
+
+**Configuracoes:**
+- id, metodo_envio (smtp/graph), email_remetente, smtp_senha, graph_tenant_id, graph_client_id, graph_client_secret, data_atualizacao
+
+---
+
+### RESUMO DO FLUXO PRINCIPAL:
+1. Usuário configura credenciais Microsoft 365 em "Configurações"
+2. Usuário importa leads via upload de CSV/XLSX/TXT em "Leads"
+3. Usuário faz upload de template HTML em "Templates"
+4. Usuário cria campanha em "Campanhas", seleciona template + leads + configura lotes
+5. Sistema dispara os emails via Microsoft 365 respeitando rate limits, com log em tempo real
+6. Dashboard mostra métricas e status das campanhas
+
+---
