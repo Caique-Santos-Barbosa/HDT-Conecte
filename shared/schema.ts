@@ -83,6 +83,24 @@ export const campaignLogs = pgTable("campaign_logs", {
   attemptCount: integer("attempt_count").default(0),
 });
 
+// 6. Formulários de Captura de Leads
+export const leadForms = pgTable("lead_forms", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  slug: text("slug").notNull().unique(),
+  description: text("description"),
+  eventTitle: text("event_title"),
+  eventDate: text("event_date"),
+  eventDetails: text("event_details"),
+  tag: text("tag").notNull(),
+  fields: jsonb("fields").notNull().$type<string[]>().default(["name", "email"]),
+  customHtml: text("custom_html"),
+  accentColor: text("accent_color").default("#cc2020"),
+  active: boolean("active").notNull().default(true),
+  submissions: integer("submissions").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // === RELATIONS ===
 export const campaignsRelations = relations(campaigns, ({ one, many }) => ({
   template: one(templates, {
@@ -116,6 +134,12 @@ export const insertCampaignSchema = createInsertSchema(campaigns).omit({
   failedCount: true
 });
 
+export const insertLeadFormSchema = createInsertSchema(leadForms).omit({ 
+  id: true, 
+  createdAt: true,
+  submissions: true
+});
+
 // === EXPLICIT TYPES ===
 
 export type Config = typeof configs.$inferSelect;
@@ -131,6 +155,9 @@ export type Campaign = typeof campaigns.$inferSelect;
 export type InsertCampaign = z.infer<typeof insertCampaignSchema>;
 
 export type CampaignLog = typeof campaignLogs.$inferSelect;
+
+export type LeadForm = typeof leadForms.$inferSelect;
+export type InsertLeadForm = z.infer<typeof insertLeadFormSchema>;
 
 // Request Types
 export type CreateLeadRequest = InsertLead;

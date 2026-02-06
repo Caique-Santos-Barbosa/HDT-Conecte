@@ -5,7 +5,8 @@ import {
   insertLeadSchema, 
   insertTemplateSchema, 
   insertCampaignSchema,
-  configs, leads, templates, campaigns, campaignLogs
+  insertLeadFormSchema,
+  configs, leads, templates, campaigns, campaignLogs, leadForms
 } from './schema';
 
 export const errorSchemas = {
@@ -210,6 +211,72 @@ export const api = {
         200: z.custom<typeof campaigns.$inferSelect>(),
       }
     }
+  },
+
+  // === LEAD FORMS ===
+  leadForms: {
+    list: {
+      method: 'GET' as const,
+      path: '/api/lead-forms',
+      responses: {
+        200: z.array(z.custom<typeof leadForms.$inferSelect>()),
+      }
+    },
+    create: {
+      method: 'POST' as const,
+      path: '/api/lead-forms',
+      input: insertLeadFormSchema,
+      responses: {
+        201: z.custom<typeof leadForms.$inferSelect>(),
+      }
+    },
+    get: {
+      method: 'GET' as const,
+      path: '/api/lead-forms/:id',
+      responses: {
+        200: z.custom<typeof leadForms.$inferSelect>(),
+        404: errorSchemas.notFound,
+      }
+    },
+    update: {
+      method: 'PUT' as const,
+      path: '/api/lead-forms/:id',
+      input: insertLeadFormSchema.partial(),
+      responses: {
+        200: z.custom<typeof leadForms.$inferSelect>(),
+      }
+    },
+    delete: {
+      method: 'DELETE' as const,
+      path: '/api/lead-forms/:id',
+      responses: {
+        204: z.void(),
+      }
+    },
+    publicGet: {
+      method: 'GET' as const,
+      path: '/api/f/:slug',
+      responses: {
+        200: z.custom<typeof leadForms.$inferSelect>(),
+        404: errorSchemas.notFound,
+      }
+    },
+    publicSubmit: {
+      method: 'POST' as const,
+      path: '/api/f/:slug',
+      input: z.object({
+        name: z.string().optional(),
+        email: z.string().email(),
+        phone: z.string().optional(),
+        company: z.string().optional(),
+        howFound: z.string().optional(),
+      }),
+      responses: {
+        201: z.object({ success: z.boolean(), message: z.string() }),
+        400: errorSchemas.validation,
+        404: errorSchemas.notFound,
+      }
+    },
   },
 
   // === DASHBOARD ===

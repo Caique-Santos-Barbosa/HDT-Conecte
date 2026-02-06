@@ -218,9 +218,9 @@ function PreviewDialog({ content, subject, preheader }: { content: string; subje
               </div>
             )}
             {preheader && (
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-muted-foreground min-w-[60px]">Preheader:</span>
-                <span className="text-sm text-muted-foreground truncate">{preheader}</span>
+              <div className="flex items-start gap-2">
+                <span className="text-xs text-muted-foreground min-w-[60px] shrink-0 pt-0.5">Preheader:</span>
+                <span className="text-sm text-muted-foreground overflow-hidden" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{preheader}</span>
               </div>
             )}
           </div>

@@ -4,6 +4,8 @@
 Sistema de automação de marketing por email com interface em Português do Brasil (PT-BR). Permite gerenciar contatos, modelos de email HTML, campanhas de envio em massa com controle de lotes, e configuração de provedores de email (SMTP e Microsoft Graph API). Envio real via nodemailer.
 
 ## Recent Changes
+- 2026-02-06: Captura de Leads - formulários de inscrição públicos com landing page, campos configuráveis, tag automática nos contatos capturados, upsert de leads existentes
+- 2026-02-06: Preheader truncado com line-clamp na pré-visualização de templates (evita overflow com textos longos)
 - 2026-02-06: Preview renderizado nos cards de templates (iframe em miniatura substitui código HTML cru)
 - 2026-02-06: Campo preheader nos templates (texto de pré-visualização da caixa de entrada)
 - 2026-02-06: Seção de variáveis de substituição no editor de templates ({{name}}, {{email}}, {{company}}) com botão copiar
@@ -36,7 +38,7 @@ Sistema de automação de marketing por email com interface em Português do Bra
 ### Structure
 ```
 client/src/
-  pages/         - Dashboard, Leads, Templates, Campaigns, CampaignDetail, Config
+  pages/         - Dashboard, Leads, Templates, Campaigns, CampaignDetail, Config, LeadForms, PublicForm
   components/    - Layout (sidebar navigation), UI components (shadcn)
   hooks/         - use-campaigns, use-leads, use-templates, use-config, use-dashboard
   lib/           - queryClient, utils
@@ -57,6 +59,7 @@ shared/
 4. **Campanhas**: Criar, editar (rascunho), iniciar, pausar, excluir (cascata), detalhes com logs
 5. **Configurações**: SMTP (host, porta, secure, senha) ou Microsoft Graph API (tenant, client, secret), teste de conexão
 6. **Envio Real**: nodemailer com worker para envio em lotes, controle de intervalo
+7. **Captura de Leads**: Formulários de inscrição públicos com landing page, campos configuráveis, tag automática nos contatos capturados, upsert de leads existentes
 
 ### API Endpoints
 - `GET/POST /api/config` - Configuração do provedor de email
@@ -74,3 +77,7 @@ shared/
 - `DELETE /api/campaigns/:id` - Excluir campanha (cascata)
 - `POST /api/campaigns/:id/:action` - Ações (start/pause/cancel)
 - `GET /api/dashboard/stats` - Estatísticas reais do painel
+- `GET/POST /api/lead-forms` - Listar/criar formulários de captura
+- `GET/PUT/DELETE /api/lead-forms/:id` - Buscar/atualizar/excluir formulário
+- `GET /api/f/:slug` - Dados públicos do formulário
+- `POST /api/f/:slug` - Submissão pública de inscrição (upsert lead + tag)

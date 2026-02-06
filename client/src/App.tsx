@@ -12,6 +12,8 @@ import Templates from "@/pages/Templates";
 import Campaigns from "@/pages/Campaigns";
 import CampaignDetail from "@/pages/CampaignDetail";
 import Config from "@/pages/Config";
+import LeadForms from "@/pages/LeadForms";
+import PublicForm from "@/pages/PublicForm";
 
 function Router() {
   return (
@@ -22,6 +24,7 @@ function Router() {
         <Route path="/templates" component={Templates} />
         <Route path="/campaigns" component={Campaigns} />
         <Route path="/campaigns/:id" component={CampaignDetail} />
+        <Route path="/lead-forms" component={LeadForms} />
         <Route path="/config" component={Config} />
         <Route component={NotFound} />
       </Switch>
@@ -34,7 +37,12 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <Toaster />
-        <Router />
+        <Switch>
+          <Route path="/f/:slug" component={PublicForm} />
+          <Route>
+            <Router />
+          </Route>
+        </Switch>
       </TooltipProvider>
     </QueryClientProvider>
   );

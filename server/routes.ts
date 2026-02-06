@@ -307,6 +307,102 @@ export async function registerRoutes(
     res.status(400).json({ message: "Ação inválida" });
   });
 
+  // === LEAD FORMS ===
+  app.get(api.leadForms.list.path, async (_req, res) => {
+    const forms = await storage.getLeadForms();
+    res.json(forms);
+  });
+
+  app.post(api.leadForms.create.path, async (req, res) => {
+    try {
+      const input = api.leadForms.create.input.parse(req.body);
+      const form = await storage.createLeadForm(input);
+      res.status(201).json(form);
+    } catch (err) {
+      res.status(400).json({ message: "Dados inválidos para o formulário" });
+    }
+  });
+
+  app.get(api.leadForms.get.path, async (req, res) => {
+    const id = parseInt(req.params.id);
+    const form = await storage.getLeadForm(id);
+    if (!form) return res.status(404).json({ message: "Formulário não encontrado" });
+    res.json(form);
+  });
+
+  app.put(api.leadForms.update.path, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const input = api.leadForms.update.input.parse(req.body);
+      const form = await storage.updateLeadForm(id, input);
+      res.json(form);
+    } catch (err) {
+      res.status(400).json({ message: "Dados inválidos" });
+    }
+  });
+
+  app.delete(api.leadForms.delete.path, async (req, res) => {
+    const id = parseInt(req.params.id);
+    await storage.deleteLeadForm(id);
+    res.status(204).send();
+  });
+
+  // Public form endpoints (no auth needed)
+  app.get(api.leadForms.publicGet.path, async (req, res) => {
+    const slug = req.params.slug;
+    const form = await storage.getLeadFormBySlug(slug);
+    if (!form || !form.active) return res.status(404).json({ message: "Formulário não encontrado" });
+    res.json(form);
+  });
+
+  app.post(api.leadForms.publicSubmit.path, async (req, res) => {
+    try {
+      const slug = req.params.slug;
+      const form = await storage.getLeadFormBySlug(slug);
+      if (!form || !form.active) {
+        return res.status(404).json({ message: "Formulário não encontrado ou inativo" });
+      }
+
+      const input = api.leadForms.publicSubmit.input.parse(req.body);
+
+      // Check if lead already exists by email
+      const existingLeads = await storage.getLeads({ search: input.email });
+      const existingLead = existingLeads.find(l => l.email.toLowerCase() === input.email.toLowerCase());
+
+      if (existingLead) {
+        // Lead exists - add the form tag if not already present
+        const currentTags = existingLead.tags || [];
+        if (!currentTags.includes(form.tag)) {
+          await storage.updateLead(existingLead.id, {
+            tags: [...currentTags, form.tag],
+            name: input.name || existingLead.name,
+            phone: input.phone || existingLead.phone,
+            company: input.company || existingLead.company,
+          });
+        }
+      } else {
+        // New lead - create with the form tag
+        await storage.createLead({
+          name: input.name || null,
+          email: input.email,
+          phone: input.phone || null,
+          company: input.company || null,
+          tags: [form.tag],
+          status: 'active',
+        });
+      }
+
+      await storage.incrementFormSubmissions(form.id);
+
+      res.status(201).json({ success: true, message: "Inscrição realizada com sucesso!" });
+    } catch (err: any) {
+      if (err.name === 'ZodError') {
+        return res.status(400).json({ message: "E-mail inválido" });
+      }
+      res.status(400).json({ message: "Erro ao processar inscrição" });
+    }
+  });
+
   // === DASHBOARD ===
   app.get(api.dashboard.stats.path, async (req, res) => {
     const stats = await storage.getStats();

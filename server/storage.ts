@@ -1,12 +1,13 @@
 
 import { db } from "./db";
 import { 
-  configs, leads, templates, campaigns, campaignLogs,
+  configs, leads, templates, campaigns, campaignLogs, leadForms,
   type Config, type InsertConfig,
   type Lead, type InsertLead,
   type Template, type InsertTemplate,
   type Campaign, type InsertCampaign,
-  type CampaignLog
+  type CampaignLog,
+  type LeadForm, type InsertLeadForm
 } from "@shared/schema";
 import { eq, desc, sql, inArray } from "drizzle-orm";
 
@@ -39,6 +40,14 @@ export interface IStorage {
   addCampaignLog(log: Omit<CampaignLog, "id">): Promise<void>;
   
   getStats(): Promise<any>;
+  
+  getLeadForms(): Promise<LeadForm[]>;
+  getLeadForm(id: number): Promise<LeadForm | undefined>;
+  getLeadFormBySlug(slug: string): Promise<LeadForm | undefined>;
+  createLeadForm(form: InsertLeadForm): Promise<LeadForm>;
+  updateLeadForm(id: number, updates: Partial<InsertLeadForm>): Promise<LeadForm>;
+  deleteLeadForm(id: number): Promise<void>;
+  incrementFormSubmissions(id: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -229,6 +238,41 @@ export class DatabaseStorage implements IStorage {
     } else if (log.status === 'failed') {
       await db.execute(sql`UPDATE campaigns SET failed_count = failed_count + 1 WHERE id = ${log.campaignId}`);
     }
+  }
+
+  async getLeadForms(): Promise<LeadForm[]> {
+    return await db.select().from(leadForms).orderBy(desc(leadForms.createdAt));
+  }
+
+  async getLeadForm(id: number): Promise<LeadForm | undefined> {
+    const [form] = await db.select().from(leadForms).where(eq(leadForms.id, id));
+    return form;
+  }
+
+  async getLeadFormBySlug(slug: string): Promise<LeadForm | undefined> {
+    const [form] = await db.select().from(leadForms).where(eq(leadForms.slug, slug));
+    return form;
+  }
+
+  async createLeadForm(insertForm: InsertLeadForm): Promise<LeadForm> {
+    const [form] = await db.insert(leadForms).values(insertForm as any).returning();
+    return form;
+  }
+
+  async updateLeadForm(id: number, updates: Partial<InsertLeadForm>): Promise<LeadForm> {
+    const [updated] = await db.update(leadForms)
+      .set(updates as any)
+      .where(eq(leadForms.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteLeadForm(id: number): Promise<void> {
+    await db.delete(leadForms).where(eq(leadForms.id, id));
+  }
+
+  async incrementFormSubmissions(id: number): Promise<void> {
+    await db.execute(sql`UPDATE lead_forms SET submissions = submissions + 1 WHERE id = ${id}`);
   }
 
   async getStats(): Promise<any> {

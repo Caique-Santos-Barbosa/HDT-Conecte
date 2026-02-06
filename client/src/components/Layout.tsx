@@ -7,7 +7,8 @@ import {
   Megaphone, 
   Settings,
   Menu,
-  X
+  X,
+  FileInput
 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -49,6 +50,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     { href: "/leads", icon: Users, label: "Contatos" },
     { href: "/templates", icon: Mail, label: "Modelos de Email" },
     { href: "/campaigns", icon: Megaphone, label: "Campanhas" },
+    { href: "/lead-forms", icon: FileInput, label: "Captura de Leads" },
     { href: "/config", icon: Settings, label: "Configurações" },
   ];
 
