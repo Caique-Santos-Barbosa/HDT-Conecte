@@ -89,6 +89,8 @@ export const campaigns = pgTable("campaigns", {
   batchSize: integer("batch_size").default(30),
   batchInterval: integer("batch_interval").default(60), // seconds
   
+  sentBy: text("sent_by"),
+  
   scheduledFor: timestamp("scheduled_for"),
   createdAt: timestamp("created_at").defaultNow(),
 });

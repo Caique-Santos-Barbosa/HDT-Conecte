@@ -455,7 +455,8 @@ export async function registerRoutes(
     const action = req.params.action;
     
     if (action === 'start') {
-      const campaign = await storage.updateCampaign(id, { status: 'running' });
+      const sentBy = req.body?.sentBy || null;
+      const campaign = await storage.updateCampaign(id, { status: 'running', sentBy });
       startCampaignWorker(id).catch(err => {
         console.error(`Campaign ${id} worker error:`, err);
       });
@@ -480,9 +481,33 @@ export async function registerRoutes(
         return res.status(400).json({ message: "Nenhuma falha para reenviar." });
       }
       await storage.deleteFailedCampaignLogs(id);
-      const campaign = await storage.updateCampaign(id, { status: 'running' });
+      const sentBy = req.body?.sentBy || null;
+      const campaign = await storage.updateCampaign(id, { status: 'running', sentBy });
       startCampaignWorker(id).catch(err => {
         console.error(`Campaign ${id} retry worker error:`, err);
+      });
+      return res.json(campaign);
+    }
+
+    if (action === 'resend') {
+      const existing = await storage.getCampaign(id);
+      if (!existing) {
+        return res.status(404).json({ message: "Campanha não encontrada" });
+      }
+      if (existing.status !== 'completed' && existing.status !== 'failed') {
+        return res.status(400).json({ message: "Só é possível reenviar campanhas concluídas ou com erros." });
+      }
+      await storage.deleteCampaignLogs(id);
+      const sentBy = req.body?.sentBy || null;
+      const campaign = await storage.updateCampaign(id, { 
+        status: 'running', 
+        sentCount: 0, 
+        failedCount: 0, 
+        totalLeads: 0,
+        sentBy 
+      });
+      startCampaignWorker(id).catch(err => {
+        console.error(`Campaign ${id} resend worker error:`, err);
       });
       return res.json(campaign);
     }

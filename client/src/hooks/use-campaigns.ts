@@ -93,13 +93,18 @@ export function useDeleteCampaign() {
 export function useCampaignAction() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, action }: { id: number; action: string }) => {
+    mutationFn: async ({ id, action, body }: { id: number; action: string; body?: Record<string, unknown> }) => {
       const url = buildUrl(api.campaigns.action.path, { id, action });
       const res = await fetch(url, {
         method: api.campaigns.action.method,
+        headers: body ? { "Content-Type": "application/json" } : undefined,
+        body: body ? JSON.stringify(body) : undefined,
         credentials: "include",
       });
-      if (!res.ok) throw new Error(`Falha ao executar ação na campanha`);
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.message || `Falha ao executar ação na campanha`);
+      }
       return api.campaigns.action.responses[200].parse(await res.json());
     },
     onSuccess: (_, variables) => {
