@@ -60,6 +60,11 @@ export async function registerRoutes(
   });
 
   // === LEADS ===
+  app.get(api.leads.tags.path, async (_req, res) => {
+    const tags = await storage.getAllTags();
+    res.json(tags);
+  });
+
   app.get(api.leads.list.path, async (req, res) => {
     const filters = {
       search: req.query.search as string,

@@ -113,6 +113,13 @@ export const api = {
       responses: {
         200: z.object({ imported: z.number(), duplicates: z.number(), errors: z.array(z.string()) }),
       }
+    },
+    tags: {
+      method: 'GET' as const,
+      path: '/api/leads/tags',
+      responses: {
+        200: z.array(z.string()),
+      }
     }
   },
 

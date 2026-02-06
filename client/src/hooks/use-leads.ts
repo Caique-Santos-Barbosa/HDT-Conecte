@@ -101,3 +101,14 @@ export function useImportLeads() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.leads.list.path] }),
   });
 }
+
+export function useAllTags() {
+  return useQuery({
+    queryKey: [api.leads.tags.path],
+    queryFn: async () => {
+      const res = await fetch(api.leads.tags.path, { credentials: "include" });
+      if (!res.ok) throw new Error("Falha ao buscar tags");
+      return api.leads.tags.responses[200].parse(await res.json());
+    },
+  });
+}

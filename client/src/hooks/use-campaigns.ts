@@ -10,6 +10,11 @@ export function useCampaigns() {
       if (!res.ok) throw new Error("Falha ao buscar campanhas");
       return api.campaigns.list.responses[200].parse(await res.json());
     },
+    refetchInterval: (query) => {
+      const data = query.state.data;
+      if (data && Array.isArray(data) && data.some(c => c.status === 'running')) return 3000;
+      return false;
+    },
   });
 }
 

@@ -16,6 +16,7 @@ export interface IStorage {
   
   getLeads(filters?: { search?: string; tag?: string; status?: string }): Promise<Lead[]>;
   getLead(id: number): Promise<Lead | undefined>;
+  getAllTags(): Promise<string[]>;
   createLead(lead: InsertLead): Promise<Lead>;
   updateLead(id: number, lead: Partial<InsertLead>): Promise<Lead>;
   deleteLead(id: number): Promise<void>;
@@ -86,6 +87,13 @@ export class DatabaseStorage implements IStorage {
     }
     
     return await query.orderBy(desc(leads.importedAt));
+  }
+
+  async getAllTags(): Promise<string[]> {
+    const result = await db.execute(
+      sql`SELECT DISTINCT unnest(tags) as tag FROM leads WHERE tags IS NOT NULL ORDER BY tag`
+    );
+    return (result.rows as { tag: string }[]).map(r => r.tag);
   }
 
   async getLead(id: number): Promise<Lead | undefined> {

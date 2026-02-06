@@ -1,5 +1,6 @@
 import { useCampaigns, useCreateCampaign, useUpdateCampaign, useDeleteCampaign, useCampaignAction } from "@/hooks/use-campaigns";
 import { useTemplates } from "@/hooks/use-templates";
+import { useAllTags } from "@/hooks/use-leads";
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { Link } from "wouter";
@@ -10,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Plus, Play, Pause, ChevronRight, Pencil, Trash2 } from "lucide-react";
+import { Loader2, Plus, Play, Pause, ChevronRight, Pencil, Trash2, X, Tag } from "lucide-react";
 import { format } from "date-fns";
 import { Progress } from "@/components/ui/progress";
 import type { Campaign } from "@shared/schema";
@@ -43,6 +44,7 @@ function CampaignDialog({
 }) {
   const [step, setStep] = useState(1);
   const { data: templates } = useTemplates();
+  const { data: allTags } = useAllTags();
   const createCampaign = useCreateCampaign();
   const updateCampaign = useUpdateCampaign();
   const { toast } = useToast();
@@ -132,13 +134,52 @@ function CampaignDialog({
         {step === 2 && (
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label>Tags de Destino (separadas por vírgula)</Label>
-              <Input 
-                placeholder="vip, newsletter (deixe vazio para todos)" 
-                value={formData.targetTags?.join(', ') || ''}
-                onChange={e => setFormData({...formData, targetTags: e.target.value.split(',').map(t => t.trim()).filter(Boolean)})}
-                data-testid="input-campaign-tags"
-              />
+              <Label>Tags de Destino</Label>
+              <p className="text-xs text-muted-foreground">Selecione as tags dos contatos que receberão esta campanha. Deixe vazio para enviar a todos.</p>
+              {formData.targetTags && formData.targetTags.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {formData.targetTags.map(tag => (
+                    <div key={tag} className="flex items-center gap-1" data-testid={`badge-selected-tag-${tag}`}>
+                      <Badge variant="default">{tag}</Badge>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-5 w-5"
+                        onClick={() => setFormData({...formData, targetTags: formData.targetTags.filter(t => t !== tag)})}
+                        data-testid={`button-remove-tag-${tag}`}
+                      >
+                        <X className="w-3 h-3" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {allTags && allTags.length > 0 ? (
+                <div className="border rounded-md p-2 max-h-32 overflow-y-auto space-y-1" data-testid="tag-selector-list">
+                  {allTags
+                    .filter(tag => !formData.targetTags?.includes(tag))
+                    .map(tag => (
+                      <Button
+                        key={tag}
+                        type="button"
+                        variant="ghost"
+                        className="flex items-center gap-2 w-full justify-start text-sm"
+                        onClick={() => setFormData({...formData, targetTags: [...(formData.targetTags || []), tag]})}
+                        data-testid={`button-add-tag-${tag}`}
+                      >
+                        <Tag className="w-3.5 h-3.5 text-muted-foreground" />
+                        {tag}
+                      </Button>
+                    ))
+                  }
+                  {allTags.filter(tag => !formData.targetTags?.includes(tag)).length === 0 && (
+                    <p className="text-xs text-muted-foreground text-center py-1">Todas as tags foram selecionadas</p>
+                  )}
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">Nenhuma tag cadastrada nos contatos.</p>
+              )}
             </div>
             <div className="space-y-2">
               <Label>Tamanho do Lote (emails por lote)</Label>
