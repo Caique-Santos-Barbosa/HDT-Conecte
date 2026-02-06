@@ -1,12 +1,8 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
-import type { LeadForm } from "@shared/schema";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Card, CardContent } from "@/components/ui/card";
-import { CheckCircle2, Calendar, Loader2, AlertCircle } from "lucide-react";
+import type { LeadForm, FormDesign } from "@shared/schema";
+import { CheckCircle2, Loader2, AlertCircle } from "lucide-react";
 
 const FIELD_LABELS: Record<string, { label: string; placeholder: string; type: string }> = {
   name: { label: "Nome Completo", placeholder: "Seu nome completo", type: "text" },
@@ -15,6 +11,40 @@ const FIELD_LABELS: Record<string, { label: string; placeholder: string; type: s
   company: { label: "Empresa", placeholder: "Nome da empresa", type: "text" },
   howFound: { label: "Como nos conheceu?", placeholder: "Google, indicação, redes sociais...", type: "text" },
 };
+
+function getDesign(form: LeadForm): FormDesign {
+  const saved = form.design as FormDesign | null;
+  const accent = form.accentColor || "#cc2020";
+  const defaults: FormDesign = {
+    page: { backgroundColor: "#0a0f1e", fontFamily: "Inter, sans-serif" },
+    header: { show: true, align: "center" },
+    title: { color: "#ffffff", fontSize: 36, fontWeight: "bold", textAlign: "center" },
+    subtitle: { color: "rgba(255,255,255,0.6)", fontSize: 14 },
+    formCard: {
+      backgroundColor: undefined,
+      borderColor: "rgba(255,255,255,0.1)",
+      borderRadius: 12,
+      padding: 32,
+      labelColor: undefined,
+      inputBg: undefined,
+      inputBorder: undefined,
+      inputTextColor: undefined,
+      inputRadius: 8,
+    },
+    button: { text: "Confirmar Inscrição", bgColor: accent, textColor: "#ffffff", borderRadius: 8, fontSize: 16 },
+    footer: { show: true, text: "Powered by Mail Marketing", color: "rgba(255,255,255,0.3)" },
+  };
+  if (!saved) return defaults;
+  return {
+    page: { ...defaults.page, ...saved.page },
+    header: { ...defaults.header, ...saved.header },
+    title: { ...defaults.title, ...saved.title },
+    subtitle: { ...defaults.subtitle, ...saved.subtitle },
+    formCard: { ...defaults.formCard, ...saved.formCard },
+    button: { ...defaults.button, ...saved.button },
+    footer: { ...defaults.footer, ...saved.footer },
+  };
+}
 
 export default function PublicForm({ params }: { params: { slug: string } }) {
   const slug = params.slug;
@@ -61,148 +91,265 @@ export default function PublicForm({ params }: { params: { slug: string } }) {
   if (error || !form) {
     return (
       <div className="min-h-screen bg-[#0a0f1e] flex items-center justify-center p-4">
-        <Card className="max-w-md w-full">
-          <CardContent className="flex flex-col items-center py-12 text-center">
-            <AlertCircle className="w-12 h-12 text-destructive mb-4" />
-            <h2 className="text-xl font-bold mb-2">Formulário não encontrado</h2>
-            <p className="text-muted-foreground text-sm">
+        <div className="max-w-md w-full rounded-xl border border-white/10 bg-[#1a1f2e] p-8">
+          <div className="flex flex-col items-center text-center">
+            <AlertCircle className="w-12 h-12 text-red-400 mb-4" />
+            <h2 className="text-xl font-bold text-white mb-2">Formulário não encontrado</h2>
+            <p className="text-white/50 text-sm">
               Este formulário não existe ou foi desativado.
             </p>
-          </CardContent>
-        </Card>
+          </div>
+        </div>
       </div>
     );
   }
 
-  const accentColor = form.accentColor || "#cc2020";
+  const d = getDesign(form);
   const fields = (form.fields as string[]) || ["name", "email"];
 
   if (submitted) {
+    const btnColor = d.button?.bgColor || form.accentColor || "#cc2020";
     return (
-      <div className="min-h-screen bg-[#0a0f1e] flex items-center justify-center p-4">
-        <Card className="max-w-md w-full">
-          <CardContent className="flex flex-col items-center py-12 text-center">
-            <div 
+      <div
+        className="min-h-screen flex items-center justify-center p-4"
+        style={{
+          backgroundColor: d.page?.backgroundColor || "#0a0f1e",
+          fontFamily: d.page?.fontFamily || "Inter, sans-serif",
+        }}
+      >
+        <div
+          style={{
+            backgroundColor: d.formCard?.backgroundColor || "#1a1f2e",
+            border: `1px solid ${d.formCard?.borderColor || "rgba(255,255,255,0.1)"}`,
+            borderRadius: d.formCard?.borderRadius || 12,
+            padding: d.formCard?.padding || 32,
+            maxWidth: 440,
+            width: "100%",
+          }}
+        >
+          <div className="flex flex-col items-center text-center">
+            <div
               className="w-16 h-16 rounded-full flex items-center justify-center mb-4"
-              style={{ backgroundColor: `${accentColor}20` }}
+              style={{ backgroundColor: `${btnColor}20` }}
             >
-              <CheckCircle2 className="w-8 h-8" style={{ color: accentColor }} />
+              <CheckCircle2 className="w-8 h-8" style={{ color: btnColor }} />
             </div>
-            <h2 className="text-2xl font-bold mb-2" data-testid="text-success-title">Inscrição Confirmada!</h2>
-            <p className="text-muted-foreground">
+            <h2
+              className="text-2xl font-bold mb-2"
+              style={{ color: d.title?.color || "#ffffff" }}
+              data-testid="text-success-title"
+            >
+              Inscrição Confirmada!
+            </h2>
+            <p style={{ color: d.subtitle?.color || "rgba(255,255,255,0.6)" }}>
               Sua inscrição foi realizada com sucesso. Você receberá mais informações por e-mail.
             </p>
-          </CardContent>
-        </Card>
+          </div>
+        </div>
       </div>
     );
   }
 
+  const titleText = d.title?.text || form.eventTitle || form.name;
+  const subtitleText = d.subtitle?.text || form.eventDate || "";
+
   return (
-    <div className="min-h-screen bg-[#0a0f1e]">
-      <div 
+    <div
+      className="min-h-screen"
+      style={{
+        backgroundColor: d.page?.backgroundColor || "#0a0f1e",
+        backgroundImage: d.page?.backgroundImage ? `url(${d.page.backgroundImage})` : undefined,
+        backgroundSize: "cover",
+        backgroundPosition: "center",
+        fontFamily: d.page?.fontFamily || "Inter, sans-serif",
+      }}
+    >
+      {d.header?.show !== false && d.header?.bannerImage && (
+        <div style={{ backgroundColor: d.header?.backgroundColor || "transparent" }}>
+          <img
+            src={d.header.bannerImage}
+            alt="Banner"
+            className="w-full object-cover"
+            style={{ height: d.header?.bannerHeight || 200 }}
+          />
+        </div>
+      )}
+
+      <div
         className="w-full py-12 px-4"
-        style={{ 
-          background: `linear-gradient(135deg, ${accentColor}22 0%, #0a0f1e 60%)` 
+        style={{
+          background: !d.page?.backgroundImage
+            ? `linear-gradient(135deg, ${d.button?.bgColor || form.accentColor || "#cc2020"}22 0%, transparent 60%)`
+            : undefined,
         }}
       >
-        <div className="max-w-lg mx-auto">
-          {form.eventTitle && (
-            <div className="text-center mb-8">
-              <h1 
-                className="text-3xl md:text-4xl font-bold text-white mb-3"
-                data-testid="text-event-title"
+        <div style={{ maxWidth: 520, margin: "0 auto" }}>
+          {d.header?.show !== false && d.header?.logoImage && (
+            <div
+              className="mb-6"
+              style={{ textAlign: (d.header?.align as any) || "center" }}
+            >
+              <img
+                src={d.header.logoImage}
+                alt="Logo"
+                style={{ maxHeight: 60, display: "inline-block" }}
+              />
+            </div>
+          )}
+
+          <div className="mb-8" style={{ textAlign: (d.title?.textAlign as any) || "center" }}>
+            <h1
+              data-testid="text-event-title"
+              style={{
+                color: d.title?.color || "#ffffff",
+                fontSize: d.title?.fontSize || 36,
+                fontWeight: d.title?.fontWeight || "bold",
+                lineHeight: 1.2,
+                margin: 0,
+              }}
+            >
+              {titleText}
+            </h1>
+            {subtitleText && (
+              <p
+                style={{
+                  color: d.subtitle?.color || "rgba(255,255,255,0.6)",
+                  fontSize: d.subtitle?.fontSize || 14,
+                  marginTop: 8,
+                }}
               >
-                {form.eventTitle}
-              </h1>
-              {form.eventDate && (
-                <div className="flex items-center justify-center gap-2 text-white/70">
-                  <Calendar className="w-4 h-4" />
-                  <span className="text-sm font-medium">{form.eventDate}</span>
-                </div>
-              )}
-              {form.eventDetails && (
-                <p className="text-white/60 mt-3 text-sm leading-relaxed">
-                  {form.eventDetails}
+                {subtitleText}
+              </p>
+            )}
+            {form.eventDetails && !d.subtitle?.text && (
+              <p
+                style={{
+                  color: d.subtitle?.color || "rgba(255,255,255,0.6)",
+                  fontSize: (d.subtitle?.fontSize || 14) - 1,
+                  marginTop: 12,
+                  lineHeight: 1.6,
+                }}
+              >
+                {form.eventDetails}
+              </p>
+            )}
+          </div>
+
+          <div
+            style={{
+              backgroundColor: d.formCard?.backgroundColor || "#1a1f2e",
+              border: `1px solid ${d.formCard?.borderColor || "rgba(255,255,255,0.1)"}`,
+              borderRadius: d.formCard?.borderRadius || 12,
+              padding: d.formCard?.padding || 32,
+            }}
+          >
+            <div style={{ marginBottom: 20 }}>
+              <h2
+                style={{
+                  fontSize: 20,
+                  fontWeight: 600,
+                  color: d.formCard?.labelColor || d.title?.color || "#e2e8f0",
+                  margin: 0,
+                }}
+              >
+                {form.eventTitle ? "Inscreva-se" : form.name}
+              </h2>
+              {form.description && form.eventTitle && (
+                <p
+                  style={{
+                    color: d.subtitle?.color || "rgba(255,255,255,0.5)",
+                    fontSize: 14,
+                    marginTop: 4,
+                  }}
+                >
+                  {form.description}
                 </p>
               )}
             </div>
-          )}
 
-          {!form.eventTitle && (
-            <div className="text-center mb-8">
-              <h1 className="text-3xl font-bold text-white mb-2" data-testid="text-form-title">
-                {form.name}
-              </h1>
-              {form.description && (
-                <p className="text-white/60 text-sm">{form.description}</p>
+            <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+              {fields.map(fieldKey => {
+                const fieldInfo = FIELD_LABELS[fieldKey];
+                if (!fieldInfo) return null;
+                return (
+                  <div key={fieldKey} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                    <label
+                      htmlFor={fieldKey}
+                      style={{
+                        color: d.formCard?.labelColor || "#e2e8f0",
+                        fontSize: 14,
+                        fontWeight: 500,
+                      }}
+                    >
+                      {fieldInfo.label}
+                      {fieldKey === "email" && <span style={{ color: "#ef4444", marginLeft: 4 }}>*</span>}
+                    </label>
+                    <input
+                      id={fieldKey}
+                      type={fieldInfo.type}
+                      placeholder={fieldInfo.placeholder}
+                      value={formData[fieldKey] || ""}
+                      onChange={(e) => updateField(fieldKey, e.target.value)}
+                      required={fieldKey === "email"}
+                      data-testid={`input-public-${fieldKey}`}
+                      style={{
+                        backgroundColor: d.formCard?.inputBg || "#0f1420",
+                        border: `1px solid ${d.formCard?.inputBorder || "rgba(255,255,255,0.15)"}`,
+                        borderRadius: d.formCard?.inputRadius || 8,
+                        color: d.formCard?.inputTextColor || "#ffffff",
+                        padding: "10px 12px",
+                        fontSize: 14,
+                        width: "100%",
+                        outline: "none",
+                        fontFamily: "inherit",
+                      }}
+                    />
+                  </div>
+                );
+              })}
+
+              <button
+                type="submit"
+                disabled={submitMutation.isPending || !formData.email}
+                data-testid="button-submit-public-form"
+                style={{
+                  backgroundColor: d.button?.bgColor || form.accentColor || "#cc2020",
+                  color: d.button?.textColor || "#ffffff",
+                  borderRadius: d.button?.borderRadius || 8,
+                  fontSize: d.button?.fontSize || 16,
+                  fontWeight: 600,
+                  padding: "12px 24px",
+                  border: "none",
+                  cursor: submitMutation.isPending || !formData.email ? "not-allowed" : "pointer",
+                  width: "100%",
+                  marginTop: 8,
+                  opacity: submitMutation.isPending || !formData.email ? 0.6 : 1,
+                  fontFamily: "inherit",
+                }}
+              >
+                {submitMutation.isPending ? "Enviando..." : (d.button?.text || "Confirmar Inscrição")}
+              </button>
+
+              {submitMutation.isError && (
+                <p style={{ color: "#ef4444", fontSize: 14, textAlign: "center" }} data-testid="text-error-message">
+                  Erro ao processar inscrição. Verifique seus dados e tente novamente.
+                </p>
               )}
-            </div>
+            </form>
+          </div>
+
+          {d.footer?.show !== false && (
+            <p
+              style={{
+                color: d.footer?.color || "rgba(255,255,255,0.3)",
+                fontSize: 12,
+                textAlign: "center",
+                marginTop: 24,
+              }}
+            >
+              {d.footer?.text || "Powered by Mail Marketing"}
+            </p>
           )}
-
-          <Card className="border-border/30">
-            <CardContent className="p-6 md:p-8">
-              <div className="mb-6">
-                <h2 className="text-xl font-semibold mb-1">
-                  {form.eventTitle ? "Inscreva-se" : form.name}
-                </h2>
-                {form.description && form.eventTitle && (
-                  <p className="text-sm text-muted-foreground">{form.description}</p>
-                )}
-              </div>
-
-              <form onSubmit={handleSubmit} className="space-y-4">
-                {fields.map(fieldKey => {
-                  const fieldInfo = FIELD_LABELS[fieldKey];
-                  if (!fieldInfo) return null;
-                  return (
-                    <div key={fieldKey} className="space-y-1.5">
-                      <Label htmlFor={fieldKey}>
-                        {fieldInfo.label}
-                        {fieldKey === "email" && <span className="text-destructive ml-1">*</span>}
-                      </Label>
-                      <Input
-                        id={fieldKey}
-                        type={fieldInfo.type}
-                        placeholder={fieldInfo.placeholder}
-                        value={formData[fieldKey] || ""}
-                        onChange={(e) => updateField(fieldKey, e.target.value)}
-                        required={fieldKey === "email"}
-                        data-testid={`input-public-${fieldKey}`}
-                      />
-                    </div>
-                  );
-                })}
-
-                <Button 
-                  type="submit" 
-                  className="w-full text-base py-5 mt-2"
-                  style={{ backgroundColor: accentColor, borderColor: accentColor }}
-                  disabled={submitMutation.isPending || !formData.email}
-                  data-testid="button-submit-public-form"
-                >
-                  {submitMutation.isPending ? (
-                    <>
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      Enviando...
-                    </>
-                  ) : (
-                    "Confirmar Inscrição"
-                  )}
-                </Button>
-
-                {submitMutation.isError && (
-                  <p className="text-destructive text-sm text-center" data-testid="text-error-message">
-                    Erro ao processar inscrição. Verifique seus dados e tente novamente.
-                  </p>
-                )}
-              </form>
-            </CardContent>
-          </Card>
-
-          <p className="text-center text-white/30 text-xs mt-6">
-            Powered by Mail Marketing
-          </p>
         </div>
       </div>
     </div>

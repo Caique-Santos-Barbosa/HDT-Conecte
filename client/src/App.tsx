@@ -13,6 +13,7 @@ import Campaigns from "@/pages/Campaigns";
 import CampaignDetail from "@/pages/CampaignDetail";
 import Config from "@/pages/Config";
 import LeadForms from "@/pages/LeadForms";
+import FormEditor from "@/pages/FormEditor";
 import PublicForm from "@/pages/PublicForm";
 
 function Router() {
@@ -25,6 +26,7 @@ function Router() {
         <Route path="/campaigns" component={Campaigns} />
         <Route path="/campaigns/:id" component={CampaignDetail} />
         <Route path="/lead-forms" component={LeadForms} />
+        <Route path="/lead-forms/:id/editor" component={FormEditor} />
         <Route path="/config" component={Config} />
         <Route component={NotFound} />
       </Switch>

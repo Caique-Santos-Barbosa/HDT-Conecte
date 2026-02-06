@@ -4,6 +4,8 @@
 Sistema de automação de marketing por email com interface em Português do Brasil (PT-BR). Permite gerenciar contatos, modelos de email HTML, campanhas de envio em massa com controle de lotes, e configuração de provedores de email (SMTP e Microsoft Graph API). Envio real via nodemailer.
 
 ## Recent Changes
+- 2026-02-06: Editor Visual de Formulários - editor estilo Elementor com personalização completa: cores de fundo/texto/inputs, upload de imagens/GIFs, logo/banner, tamanho de fontes, arredondamento, preview ao vivo
+- 2026-02-06: Edição de Formulários de Captura - dialog de edição para propriedades básicas (nome, tag, campos, evento)
 - 2026-02-06: Captura de Leads - formulários de inscrição públicos com landing page, campos configuráveis, tag automática nos contatos capturados, upsert de leads existentes
 - 2026-02-06: Preheader truncado com line-clamp na pré-visualização de templates (evita overflow com textos longos)
 - 2026-02-06: Preview renderizado nos cards de templates (iframe em miniatura substitui código HTML cru)
@@ -38,7 +40,7 @@ Sistema de automação de marketing por email com interface em Português do Bra
 ### Structure
 ```
 client/src/
-  pages/         - Dashboard, Leads, Templates, Campaigns, CampaignDetail, Config, LeadForms, PublicForm
+  pages/         - Dashboard, Leads, Templates, Campaigns, CampaignDetail, Config, LeadForms, FormEditor, PublicForm
   components/    - Layout (sidebar navigation), UI components (shadcn)
   hooks/         - use-campaigns, use-leads, use-templates, use-config, use-dashboard
   lib/           - queryClient, utils

@@ -83,6 +83,58 @@ export const campaignLogs = pgTable("campaign_logs", {
   attemptCount: integer("attempt_count").default(0),
 });
 
+// Form Design Type (used in leadForms.design jsonb)
+export interface FormDesign {
+  page?: {
+    backgroundColor?: string;
+    backgroundImage?: string;
+    fontFamily?: string;
+  };
+  header?: {
+    show?: boolean;
+    logoImage?: string;
+    bannerImage?: string;
+    bannerHeight?: number;
+    backgroundColor?: string;
+    align?: string;
+  };
+  title?: {
+    text?: string;
+    color?: string;
+    fontSize?: number;
+    fontWeight?: string;
+    textAlign?: string;
+  };
+  subtitle?: {
+    text?: string;
+    color?: string;
+    fontSize?: number;
+  };
+  formCard?: {
+    backgroundColor?: string;
+    borderColor?: string;
+    borderRadius?: number;
+    padding?: number;
+    labelColor?: string;
+    inputBg?: string;
+    inputBorder?: string;
+    inputTextColor?: string;
+    inputRadius?: number;
+  };
+  button?: {
+    text?: string;
+    bgColor?: string;
+    textColor?: string;
+    borderRadius?: number;
+    fontSize?: number;
+  };
+  footer?: {
+    show?: boolean;
+    text?: string;
+    color?: string;
+  };
+}
+
 // 6. Formulários de Captura de Leads
 export const leadForms = pgTable("lead_forms", {
   id: serial("id").primaryKey(),
@@ -96,6 +148,7 @@ export const leadForms = pgTable("lead_forms", {
   fields: jsonb("fields").notNull().$type<string[]>().default(["name", "email"]),
   customHtml: text("custom_html"),
   accentColor: text("accent_color").default("#cc2020"),
+  design: jsonb("design").$type<FormDesign | null>().default(null),
   active: boolean("active").notNull().default(true),
   submissions: integer("submissions").default(0),
   createdAt: timestamp("created_at").defaultNow(),

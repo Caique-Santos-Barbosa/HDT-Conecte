@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useLocation } from "wouter";
 import type { LeadForm } from "@shared/schema";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -14,7 +15,7 @@ import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { 
   Plus, Trash2, Copy, ExternalLink, Users, 
-  Calendar, Tag, FileInput, Eye, Pencil
+  Calendar, Tag, FileInput, Pencil, Palette
 } from "lucide-react";
 
 const AVAILABLE_FIELDS = [
@@ -35,16 +36,27 @@ function generateSlug(name: string): string {
     .substring(0, 50);
 }
 
-function CreateFormDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+function FormDialog({ 
+  open, 
+  onClose, 
+  editForm 
+}: { 
+  open: boolean; 
+  onClose: () => void; 
+  editForm?: LeadForm | null;
+}) {
   const { toast } = useToast();
-  const [name, setName] = useState("");
-  const [tag, setTag] = useState("");
-  const [eventTitle, setEventTitle] = useState("");
-  const [eventDate, setEventDate] = useState("");
-  const [eventDetails, setEventDetails] = useState("");
-  const [description, setDescription] = useState("");
-  const [accentColor, setAccentColor] = useState("#cc2020");
-  const [selectedFields, setSelectedFields] = useState<string[]>(["name", "email", "phone", "company"]);
+  const isEdit = !!editForm;
+  const [name, setName] = useState(editForm?.name || "");
+  const [tag, setTag] = useState(editForm?.tag || "");
+  const [eventTitle, setEventTitle] = useState(editForm?.eventTitle || "");
+  const [eventDate, setEventDate] = useState(editForm?.eventDate || "");
+  const [eventDetails, setEventDetails] = useState(editForm?.eventDetails || "");
+  const [description, setDescription] = useState(editForm?.description || "");
+  const [accentColor, setAccentColor] = useState(editForm?.accentColor || "#cc2020");
+  const [selectedFields, setSelectedFields] = useState<string[]>(
+    (editForm?.fields as string[]) || ["name", "email", "phone", "company"]
+  );
 
   const createMutation = useMutation({
     mutationFn: async (data: any) => {
@@ -55,16 +67,24 @@ function CreateFormDialog({ open, onClose }: { open: boolean; onClose: () => voi
       queryClient.invalidateQueries({ queryKey: ["/api/lead-forms"] });
       toast({ title: "Formulário criado com sucesso!" });
       onClose();
-      setName("");
-      setTag("");
-      setEventTitle("");
-      setEventDate("");
-      setEventDetails("");
-      setDescription("");
-      setSelectedFields(["name", "email", "phone", "company"]);
     },
     onError: () => {
       toast({ title: "Erro ao criar formulário", variant: "destructive" });
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await apiRequest("PUT", `/api/lead-forms/${editForm!.id}`, data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/lead-forms"] });
+      toast({ title: "Formulário atualizado com sucesso!" });
+      onClose();
+    },
+    onError: () => {
+      toast({ title: "Erro ao atualizar formulário", variant: "destructive" });
     },
   });
 
@@ -72,10 +92,8 @@ function CreateFormDialog({ open, onClose }: { open: boolean; onClose: () => voi
     e.preventDefault();
     if (!name.trim() || !tag.trim()) return;
     
-    const slug = generateSlug(name);
-    createMutation.mutate({
+    const data: any = {
       name: name.trim(),
-      slug,
       tag: tag.trim(),
       eventTitle: eventTitle.trim() || null,
       eventDate: eventDate.trim() || null,
@@ -83,8 +101,15 @@ function CreateFormDialog({ open, onClose }: { open: boolean; onClose: () => voi
       description: description.trim() || null,
       accentColor,
       fields: selectedFields,
-      active: true,
-    });
+      active: editForm?.active ?? true,
+    };
+
+    if (isEdit) {
+      updateMutation.mutate(data);
+    } else {
+      data.slug = generateSlug(name);
+      createMutation.mutate(data);
+    }
   };
 
   const toggleField = (key: string) => {
@@ -94,11 +119,13 @@ function CreateFormDialog({ open, onClose }: { open: boolean; onClose: () => voi
     );
   };
 
+  const isPending = createMutation.isPending || updateMutation.isPending;
+
   return (
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="max-w-[550px] max-h-[85vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Novo Formulário de Captura</DialogTitle>
+          <DialogTitle>{isEdit ? "Editar Formulário" : "Novo Formulário de Captura"}</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
@@ -206,10 +233,10 @@ function CreateFormDialog({ open, onClose }: { open: boolean; onClose: () => voi
             </Button>
             <Button 
               type="submit" 
-              disabled={!name.trim() || !tag.trim() || createMutation.isPending}
+              disabled={!name.trim() || !tag.trim() || isPending}
               data-testid="button-save-form"
             >
-              {createMutation.isPending ? "Criando..." : "Criar Formulário"}
+              {isPending ? "Salvando..." : isEdit ? "Salvar Alterações" : "Criar Formulário"}
             </Button>
           </div>
         </form>
@@ -220,8 +247,9 @@ function CreateFormDialog({ open, onClose }: { open: boolean; onClose: () => voi
 
 export default function LeadForms() {
   const { toast } = useToast();
+  const [, setLocation] = useLocation();
   const [createOpen, setCreateOpen] = useState(false);
-  const [previewSlug, setPreviewSlug] = useState<string | null>(null);
+  const [editForm, setEditForm] = useState<LeadForm | null>(null);
 
   const { data: forms, isLoading } = useQuery<LeadForm[]>({
     queryKey: ["/api/lead-forms"],
@@ -344,11 +372,27 @@ export default function LeadForms() {
                 </div>
 
                 {form.description && (
-                  <p className="text-xs text-muted-foreground line-clamp-2">{form.description}</p>
+                  <p className="text-xs text-muted-foreground overflow-hidden" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{form.description}</p>
                 )}
               </CardContent>
               <CardFooter className="flex items-center justify-between gap-2 pt-2 border-t border-border/30">
                 <div className="flex items-center gap-1">
+                  <Button 
+                    variant="ghost" 
+                    size="icon"
+                    onClick={() => setEditForm(form)}
+                    data-testid={`button-edit-form-${form.id}`}
+                  >
+                    <Pencil className="w-4 h-4" />
+                  </Button>
+                  <Button 
+                    variant="ghost" 
+                    size="icon"
+                    onClick={() => setLocation(`/lead-forms/${form.id}/editor`)}
+                    data-testid={`button-design-form-${form.id}`}
+                  >
+                    <Palette className="w-4 h-4" />
+                  </Button>
                   <Button 
                     variant="ghost" 
                     size="icon"
@@ -380,7 +424,13 @@ export default function LeadForms() {
         </div>
       )}
 
-      <CreateFormDialog open={createOpen} onClose={() => setCreateOpen(false)} />
+      {createOpen && (
+        <FormDialog open={createOpen} onClose={() => setCreateOpen(false)} />
+      )}
+
+      {editForm && (
+        <FormDialog open={!!editForm} onClose={() => setEditForm(null)} editForm={editForm} />
+      )}
     </div>
   );
 }
