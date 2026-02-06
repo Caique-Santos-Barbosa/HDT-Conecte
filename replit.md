@@ -4,6 +4,12 @@
 Sistema de automação de marketing por email com interface em Português do Brasil (PT-BR). Permite gerenciar leads, modelos de email HTML, campanhas de envio em massa com controle de lotes, e configuração de provedores de email (SMTP e Microsoft Graph API). Envio real via nodemailer.
 
 ## Recent Changes
+- 2026-02-06: Autenticação Replit Auth - login com Google/GitHub/email, primeiro usuário vira admin automaticamente, campo role (admin/user) em users table
+- 2026-02-06: Controle de acesso por roles - middleware isAdmin para rotas de configuração, menu "Configurações" visível apenas para admin no sidebar
+- 2026-02-06: Landing page de login - tela de boas-vindas com branding HDT Conecte para usuários não autenticados
+- 2026-02-06: Sidebar com info do usuário - avatar, nome, role e botão de logout no menu lateral
+- 2026-02-06: Agendamento de campanhas - ação 'schedule' com data/hora de início, scheduler backend (15s interval), contagem regressiva ao vivo na UI, cancelamento retorna ao rascunho
+- 2026-02-06: Todas as rotas API protegidas com isAuthenticated (exceto formulários públicos /f/:slug)
 - 2026-02-06: Hospedagem interna de imagens para emails - conversão automática de imagens base64 para URLs hospedadas no envio de campanhas (corrige renderização no Gmail que bloqueia data URIs). Endpoint GET /api/email-images/:filename para servir imagens, POST /api/email-images/upload para upload. Módulo server/image-utils.ts com detecção automática de base URL (REPLIT_DEPLOYMENT_URL, REPLIT_DEV_DOMAIN, APP_BASE_URL)
 - 2026-02-06: Rebranding para "HDT Conecte - Plataforma de Comunicação Inteligente" + renomeação de "Contatos" para "Leads" em toda interface + Title Case automático para nomes (import, create, update) + correção do formulário de edição de leads (form.reset com dados do lead) + busca debounced na página de leads
 - 2026-02-06: Deduplicação automática de emails duplicados no arquivo antes de importação em batch (evita erro PostgreSQL ON CONFLICT)
