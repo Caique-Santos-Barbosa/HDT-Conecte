@@ -772,18 +772,19 @@ export default function Leads() {
       )}
 
       <div className="rounded-xl border border-border/40 overflow-hidden bg-card/50 backdrop-blur-sm">
-        <Table>
+        <div className="w-full overflow-x-auto">
+        <Table className="table-fixed w-full min-w-[900px]">
           <TableHeader>
             <TableRow className="hover:bg-transparent border-border/40">
-              <TableHead>Nome</TableHead>
-              <TableHead>Email</TableHead>
-              <TableHead>Telefone</TableHead>
-              <TableHead>Empresa</TableHead>
-              <TableHead>Cidade/UF</TableHead>
-              <TableHead>CPF/CNPJ</TableHead>
-              <TableHead>Tags</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="text-right">Ações</TableHead>
+              <TableHead className="w-[12%]">Nome</TableHead>
+              <TableHead className="w-[18%]">Email</TableHead>
+              <TableHead className="w-[10%]">Telefone</TableHead>
+              <TableHead className="w-[10%]">Empresa</TableHead>
+              <TableHead className="w-[8%]">Cidade/UF</TableHead>
+              <TableHead className="w-[10%]">CPF/CNPJ</TableHead>
+              <TableHead className="w-[16%]">Tags</TableHead>
+              <TableHead className="w-[7%]">Status</TableHead>
+              <TableHead className="w-[9%] text-right">Ações</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -802,28 +803,28 @@ export default function Leads() {
             ) : (
               leads?.map((lead) => (
                 <TableRow key={lead.id} className="hover:bg-white/5 border-border/40" data-testid={`row-lead-${lead.id}`}>
-                  <TableCell className="font-medium">{lead.name || "-"}</TableCell>
-                  <TableCell>{lead.email}</TableCell>
-                  <TableCell className="whitespace-nowrap">{lead.phone || "-"}</TableCell>
-                  <TableCell>{lead.company || "-"}</TableCell>
-                  <TableCell className="text-sm">
+                  <TableCell className="font-medium truncate" title={lead.name || "-"}>{lead.name || "-"}</TableCell>
+                  <TableCell className="truncate text-sm" title={lead.email}>{lead.email}</TableCell>
+                  <TableCell className="whitespace-nowrap text-sm">{lead.phone || "-"}</TableCell>
+                  <TableCell className="truncate text-sm" title={lead.company || "-"}>{lead.company || "-"}</TableCell>
+                  <TableCell className="text-sm truncate">
                     {lead.city || lead.state ? `${lead.city || ""}${lead.city && lead.state ? "/" : ""}${lead.state || ""}` : "-"}
                   </TableCell>
-                  <TableCell className="text-sm">{lead.document || "-"}</TableCell>
+                  <TableCell className="text-sm truncate">{lead.document || "-"}</TableCell>
                   <TableCell>
-                    <div className="flex gap-1 flex-wrap">
+                    <div className="flex gap-1 flex-wrap max-h-[3rem] overflow-hidden">
                       {lead.tags?.map((tag: string) => (
                         <Badge key={tag} variant="secondary" className="text-xs">{tag}</Badge>
                       ))}
                     </div>
                   </TableCell>
                   <TableCell>
-                    <Badge variant={lead.status === "active" ? "default" : "secondary"}>
+                    <Badge variant={lead.status === "active" ? "default" : "secondary"} className="text-xs">
                       {lead.status === "active" ? "Ativo" : "Inativo"}
                     </Badge>
                   </TableCell>
                   <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-1">
+                    <div className="flex items-center justify-end gap-0.5">
                       <Button 
                         variant="ghost" 
                         size="icon" 
@@ -848,6 +849,7 @@ export default function Leads() {
             )}
           </TableBody>
         </Table>
+        </div>
         {totalLeads > 0 && (
           <div className="flex items-center justify-between px-4 py-3 border-t border-border/40">
             <span className="text-sm text-muted-foreground">
