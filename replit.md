@@ -4,6 +4,7 @@
 Sistema de automação de marketing por email com interface em Português do Brasil (PT-BR). Permite gerenciar leads, modelos de email HTML, campanhas de envio em massa com controle de lotes, e configuração de provedores de email (SMTP e Microsoft Graph API). Envio real via nodemailer.
 
 ## Recent Changes
+- 2026-02-06: Hospedagem interna de imagens para emails - conversão automática de imagens base64 para URLs hospedadas no envio de campanhas (corrige renderização no Gmail que bloqueia data URIs). Endpoint GET /api/email-images/:filename para servir imagens, POST /api/email-images/upload para upload. Módulo server/image-utils.ts com detecção automática de base URL (REPLIT_DEPLOYMENT_URL, REPLIT_DEV_DOMAIN, APP_BASE_URL)
 - 2026-02-06: Rebranding para "HDT Conecte - Plataforma de Comunicação Inteligente" + renomeação de "Contatos" para "Leads" em toda interface + Title Case automático para nomes (import, create, update) + correção do formulário de edição de leads (form.reset com dados do lead) + busca debounced na página de leads
 - 2026-02-06: Deduplicação automática de emails duplicados no arquivo antes de importação em batch (evita erro PostgreSQL ON CONFLICT)
 - 2026-02-06: Barra de progresso dinâmica na importação de leads - streaming SSE em tempo real com contador (00001 de 10000), porcentagem, tempo estimado, contagem de novos/atualizados, e resultado final (sucesso/falha com erros detalhados). Dialog de importação redesenhado com fases visuais (uploading → parsing → validating → importing → completed/error)
