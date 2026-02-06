@@ -208,14 +208,16 @@ export async function registerRoutes(
           if (tagStr) tags.push(tagStr);
         }
 
+        const str = (v: any) => v != null ? String(v).trim() : null;
+
         leadsToUpsert.push({
-          email: email.trim(),
-          name: name?.trim() || null,
-          company: company?.trim() || null,
-          phone: phone?.toString().trim() || null,
-          city: city?.trim() || null,
-          state: state?.trim() || null,
-          document: document?.toString().trim() || null,
+          email: str(email)!,
+          name: str(name) || null,
+          company: str(company) || null,
+          phone: str(phone) || null,
+          city: str(city) || null,
+          state: str(state) || null,
+          document: str(document) || null,
           tags,
           status: 'active'
         });
