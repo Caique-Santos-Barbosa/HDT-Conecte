@@ -39,8 +39,9 @@ export function useTestConnection() {
         body: JSON.stringify(data),
         credentials: "include",
       });
-      if (!res.ok) throw new Error("Connection test failed");
-      return api.config.test.responses[200].parse(await res.json());
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.message || "Falha no teste de conexão");
+      return api.config.test.responses[200].parse(json);
     },
   });
 }

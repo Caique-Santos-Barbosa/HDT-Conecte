@@ -12,7 +12,6 @@ import { Loader2, CheckCircle2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Switch } from "@/components/ui/switch";
 
 export default function Config() {
   const { data: config, isLoading } = useConfig();
@@ -225,25 +224,11 @@ export default function Config() {
                         )}
                       />
                     </div>
-                    <FormField
-                      control={form.control}
-                      name="smtpSecure"
-                      render={({ field }) => (
-                        <FormItem className="flex items-center justify-between rounded-xl border border-border p-4">
-                          <div className="space-y-0.5">
-                            <FormLabel>Conexão Segura (SSL/TLS)</FormLabel>
-                            <FormDescription>Ative para portas 465. Desative para porta 587 com STARTTLS.</FormDescription>
-                          </div>
-                          <FormControl>
-                            <Switch 
-                              checked={field.value ?? true} 
-                              onCheckedChange={field.onChange}
-                              data-testid="switch-smtp-secure"
-                            />
-                          </FormControl>
-                        </FormItem>
-                      )}
-                    />
+                    <div className="rounded-xl border border-border p-4 bg-muted/30">
+                      <p className="text-sm text-muted-foreground">
+                        A segurança da conexão é configurada automaticamente: porta <strong>465</strong> usa SSL direto, porta <strong>587</strong> usa STARTTLS. Ambas são seguras.
+                      </p>
+                    </div>
                     <FormField
                       control={form.control}
                       name="smtpPassword"

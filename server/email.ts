@@ -15,10 +15,13 @@ export async function createTransporter(config: Config) {
       throw new Error("Configuração SMTP incompleta. Verifique host, email e senha.");
     }
 
+    const port = config.smtpPort || 587;
+    const secure = port === 465;
+
     return nodemailer.createTransport({
       host: config.smtpHost,
-      port: config.smtpPort || 587,
-      secure: config.smtpSecure ?? (config.smtpPort === 465),
+      port,
+      secure,
       auth: {
         user: config.senderEmail,
         pass: config.smtpPassword,
