@@ -8,11 +8,14 @@ import {
   Settings,
   Menu,
   X,
-  FileInput
+  FileInput,
+  LogOut
 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
+import { useAuth } from "@/hooks/use-auth";
 import hdtConecteLogo from "@assets/image-removebg-preview_1770391880119.png";
 
 interface NavItemProps {
@@ -45,8 +48,9 @@ function NavItem({ href, icon: Icon, children, active, onClick }: NavItemProps) 
 export function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { user, logout } = useAuth();
 
-  const navItems = [
+  const allNavItems = [
     { href: "/", icon: LayoutDashboard, label: "Painel" },
     { href: "/leads", icon: Users, label: "Leads" },
     { href: "/templates", icon: Mail, label: "Modelos de Email" },
@@ -54,6 +58,18 @@ export function Layout({ children }: { children: React.ReactNode }) {
     { href: "/lead-forms", icon: FileInput, label: "Captura de Leads" },
     { href: "/config", icon: Settings, label: "Configurações" },
   ];
+
+  const navItems = allNavItems.filter(
+    (item) => item.href !== "/config" || user?.role === "admin"
+  );
+
+  const userInitials = user
+    ? `${(user.firstName || "").charAt(0)}${(user.lastName || "").charAt(0)}`.toUpperCase() || "U"
+    : "U";
+
+  const userName = user
+    ? `${user.firstName || ""} ${user.lastName || ""}`.trim() || "Usuário"
+    : "Usuário";
 
   const Sidebar = () => (
     <div className="flex flex-col h-full bg-card border-r border-border/40">
@@ -75,6 +91,31 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </NavItem>
         ))}
       </nav>
+
+      {user && (
+        <div className="px-4 py-3 border-t border-border/40">
+          <div className="flex items-center gap-3">
+            <Avatar className="h-9 w-9" data-testid="img-user-avatar">
+              {user.profileImageUrl && (
+                <AvatarImage src={user.profileImageUrl} alt={userName} />
+              )}
+              <AvatarFallback className="text-xs font-medium">{userInitials}</AvatarFallback>
+            </Avatar>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-medium truncate" data-testid="text-user-name">{userName}</p>
+              <p className="text-xs text-muted-foreground capitalize">{user.role || "user"}</p>
+            </div>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => logout()}
+              data-testid="button-logout"
+            >
+              <LogOut className="w-4 h-4" />
+            </Button>
+          </div>
+        </div>
+      )}
 
       <div className="p-4 border-t border-border/40">
         <div className="bg-gradient-to-br from-primary/20 to-purple-500/20 p-4 rounded-xl border border-primary/10">

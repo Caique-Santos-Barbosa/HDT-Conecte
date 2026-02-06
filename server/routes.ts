@@ -486,6 +486,11 @@ export async function registerRoutes(
     }
     
     if (action === 'cancel') {
+      const existing = await storage.getCampaign(id);
+      if (existing?.status === 'scheduled') {
+        const campaign = await storage.updateCampaign(id, { status: 'draft', scheduledFor: null });
+        return res.json(campaign);
+      }
       stopCampaign(id);
       const campaign = await storage.updateCampaign(id, { status: 'failed' });
       return res.json(campaign);
@@ -503,6 +508,15 @@ export async function registerRoutes(
       startCampaignWorker(id).catch(err => {
         console.error(`Campaign ${id} retry worker error:`, err);
       });
+      return res.json(campaign);
+    }
+
+    if (action === 'schedule') {
+      const scheduledFor = req.body?.scheduledFor;
+      if (!scheduledFor) {
+        return res.status(400).json({ message: "Data de agendamento é obrigatória." });
+      }
+      const campaign = await storage.updateCampaign(id, { status: 'scheduled', scheduledFor: new Date(scheduledFor) });
       return res.json(campaign);
     }
 

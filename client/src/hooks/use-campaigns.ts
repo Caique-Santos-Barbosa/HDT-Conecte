@@ -12,7 +12,7 @@ export function useCampaigns() {
     },
     refetchInterval: (query) => {
       const data = query.state.data;
-      if (data && Array.isArray(data) && data.some(c => c.status === 'running')) return 3000;
+      if (data && Array.isArray(data) && data.some(c => c.status === 'running' || c.status === 'scheduled')) return 3000;
       return false;
     },
   });

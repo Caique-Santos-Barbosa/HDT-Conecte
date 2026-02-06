@@ -12,18 +12,128 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Plus, Play, Pause, ChevronRight, Pencil, Trash2, X, Tag, Search, RefreshCw, User, AlertTriangle } from "lucide-react";
+import { Loader2, Plus, Play, Pause, ChevronRight, Pencil, Trash2, X, Tag, Search, RefreshCw, User, AlertTriangle, Clock, Calendar } from "lucide-react";
 import { format } from "date-fns";
 import { Progress } from "@/components/ui/progress";
 import type { Campaign } from "@shared/schema";
 
 const statusLabels: Record<string, string> = {
   draft: "Rascunho",
+  scheduled: "Agendada",
   running: "Em andamento",
   paused: "Pausada",
   completed: "Concluída",
   failed: "Com erros",
 };
+
+function CountdownTimer({ scheduledFor }: { scheduledFor: string | Date }) {
+  const [timeLeft, setTimeLeft] = useState("");
+
+  useEffect(() => {
+    const update = () => {
+      const now = new Date().getTime();
+      const target = new Date(scheduledFor).getTime();
+      const diff = target - now;
+
+      if (diff <= 0) {
+        setTimeLeft("Iniciando...");
+        return;
+      }
+
+      const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+      const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+      const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+      const seconds = Math.floor((diff % (1000 * 60)) / 1000);
+
+      const parts = [];
+      if (days > 0) parts.push(`${days}d`);
+      if (hours > 0) parts.push(`${hours}h`);
+      parts.push(`${minutes}m`);
+      parts.push(`${String(seconds).padStart(2, '0')}s`);
+      setTimeLeft(parts.join(" "));
+    };
+
+    update();
+    const interval = setInterval(update, 1000);
+    return () => clearInterval(interval);
+  }, [scheduledFor]);
+
+  return (
+    <span className="font-mono text-sm" data-testid="text-countdown">{timeLeft}</span>
+  );
+}
+
+function ScheduleDialog({ campaign, open, onOpenChange }: { campaign: Campaign; open: boolean; onOpenChange: (open: boolean) => void }) {
+  const campaignAction = useCampaignAction();
+  const { data: config } = useConfig();
+  const { toast } = useToast();
+  const [dateTime, setDateTime] = useState("");
+
+  useEffect(() => {
+    if (open) {
+      const now = new Date();
+      now.setMinutes(now.getMinutes() + 30);
+      const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+      setDateTime(local.toISOString().slice(0, 16));
+    }
+  }, [open]);
+
+  const handleSchedule = () => {
+    if (!config?.userName) {
+      toast({ variant: "destructive", title: "Nome n\u00e3o configurado", description: "V\u00e1 em Configura\u00e7\u00f5es e preencha seu nome antes de agendar." });
+      return;
+    }
+    if (!dateTime) {
+      toast({ variant: "destructive", title: "Data obrigat\u00f3ria", description: "Selecione a data e hora para o envio." });
+      return;
+    }
+    const scheduledDate = new Date(dateTime);
+    if (scheduledDate <= new Date()) {
+      toast({ variant: "destructive", title: "Data inv\u00e1lida", description: "A data de agendamento deve ser no futuro." });
+      return;
+    }
+    campaignAction.mutate({ id: campaign.id, action: 'schedule', body: { scheduledFor: scheduledDate.toISOString() } }, {
+      onSuccess: () => {
+        onOpenChange(false);
+        toast({ title: "Campanha agendada", description: `Envio programado para ${format(scheduledDate, 'dd/MM/yyyy HH:mm')}` });
+      },
+      onError: (err) => toast({ variant: "destructive", title: "Erro", description: err.message }),
+    });
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Agendar Campanha</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4">
+          <p className="text-sm text-muted-foreground">
+            Selecione a data e hora para o envio autom\u00e1tico da campanha "<span className="font-semibold">{campaign.name}</span>".
+          </p>
+          <div className="space-y-2">
+            <Label>Data e Hora de Envio</Label>
+            <Input
+              type="datetime-local"
+              value={dateTime}
+              onChange={e => setDateTime(e.target.value)}
+              data-testid="input-schedule-datetime"
+            />
+          </div>
+          <div className="flex gap-2">
+            <Button variant="outline" className="flex-1" onClick={() => onOpenChange(false)} data-testid="button-cancel-schedule">
+              Cancelar
+            </Button>
+            <Button className="flex-1" onClick={handleSchedule} disabled={campaignAction.isPending} data-testid="button-confirm-schedule">
+              {campaignAction.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              <Calendar className="w-4 h-4 mr-2" /> Agendar
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 interface CampaignFormData {
   name: string;
@@ -338,6 +448,7 @@ export default function Campaigns() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingCampaign, setEditingCampaign] = useState<Campaign | null>(null);
   const [resendConfirm, setResendConfirm] = useState<Campaign | null>(null);
+  const [scheduleCampaign, setScheduleCampaign] = useState<Campaign | null>(null);
 
   const handleAction = (id: number, action: 'pause' | 'cancel') => {
     const actionLabels: Record<string, string> = { pause: 'pausada', cancel: 'cancelada' };
@@ -444,6 +555,7 @@ export default function Campaigns() {
                         <h3 className="font-semibold text-lg">{campaign.name}</h3>
                         <Badge variant={
                           campaign.status === 'running' ? 'default' : 
+                          campaign.status === 'scheduled' ? 'default' :
                           campaign.status === 'completed' ? 'secondary' : 'outline'
                         }>
                           {statusLabels[campaign.status] || campaign.status}
@@ -466,6 +578,17 @@ export default function Campaigns() {
                           <span data-testid={`text-sentby-${campaign.id}`}>Disparado por: <span className="font-medium text-foreground">{campaign.sentBy}</span></span>
                         </div>
                       )}
+                      {campaign.status === 'scheduled' && campaign.scheduledFor && (
+                        <div className="flex items-center gap-2 text-xs" data-testid={`text-schedule-info-${campaign.id}`}>
+                          <Clock className="w-3 h-3 text-primary" />
+                          <span className="text-muted-foreground">
+                            Agendada para {format(new Date(campaign.scheduledFor), 'dd/MM/yyyy HH:mm')}
+                          </span>
+                          <span className="text-primary font-medium">
+                            <CountdownTimer scheduledFor={campaign.scheduledFor} />
+                          </span>
+                        </div>
+                      )}
                     </div>
 
                     <div className="flex-1 md:max-w-xs space-y-2">
@@ -477,7 +600,7 @@ export default function Campaigns() {
                     </div>
 
                     <div className="flex items-center gap-2">
-                      {campaign.status === 'draft' && (
+                      {(campaign.status === 'draft' || campaign.status === 'scheduled') && (
                         <Button 
                           size="sm" 
                           variant="outline" 
@@ -488,8 +611,25 @@ export default function Campaigns() {
                         </Button>
                       )}
                       {(campaign.status === 'draft' || campaign.status === 'paused') && (
-                        <Button size="sm" onClick={() => handleStartCampaign(campaign)} disabled={campaignAction.isPending} data-testid={`button-start-campaign-${campaign.id}`}>
-                          <Play className="w-4 h-4 mr-2" /> Iniciar
+                        <>
+                          <Button size="sm" onClick={() => handleStartCampaign(campaign)} disabled={campaignAction.isPending} data-testid={`button-start-campaign-${campaign.id}`}>
+                            <Play className="w-4 h-4 mr-2" /> Iniciar
+                          </Button>
+                          <Button size="sm" variant="outline" onClick={() => setScheduleCampaign(campaign)} disabled={campaignAction.isPending} data-testid={`button-schedule-campaign-${campaign.id}`}>
+                            <Calendar className="w-4 h-4 mr-2" /> Agendar
+                          </Button>
+                        </>
+                      )}
+                      {campaign.status === 'scheduled' && (
+                        <Button size="sm" variant="outline" onClick={() => {
+                          campaignAction.mutate({ id: campaign.id, action: 'cancel' }, {
+                            onSuccess: () => {
+                              toast({ title: "Agendamento cancelado" });
+                              campaignAction.reset();
+                            },
+                          });
+                        }} disabled={campaignAction.isPending} data-testid={`button-cancel-schedule-${campaign.id}`}>
+                          <X className="w-4 h-4 mr-2" /> Cancelar
                         </Button>
                       )}
                       {campaign.status === 'running' && (
@@ -526,6 +666,14 @@ export default function Campaigns() {
             );
           })}
         </div>
+      )}
+
+      {scheduleCampaign && (
+        <ScheduleDialog
+          campaign={scheduleCampaign}
+          open={!!scheduleCampaign}
+          onOpenChange={(open) => { if (!open) setScheduleCampaign(null); }}
+        />
       )}
 
       <Dialog open={!!resendConfirm} onOpenChange={(open) => { if (!open) setResendConfirm(null); }}>
