@@ -4,6 +4,9 @@
 Sistema de automação de marketing por email com interface em Português do Brasil (PT-BR). Permite gerenciar contatos, modelos de email HTML, campanhas de envio em massa com controle de lotes, e configuração de provedores de email (SMTP e Microsoft Graph API). Envio real via nodemailer.
 
 ## Recent Changes
+- 2026-02-06: Preview renderizado nos cards de templates (iframe em miniatura substitui código HTML cru)
+- 2026-02-06: Campo preheader nos templates (texto de pré-visualização da caixa de entrada)
+- 2026-02-06: Seção de variáveis de substituição no editor de templates ({{name}}, {{email}}, {{company}}) com botão copiar
 - 2026-02-06: Barra de progresso dinâmica nas campanhas com polling automático (3s) quando em andamento
 - 2026-02-06: Seletor dinâmico de tags na criação de campanha (mostra tags existentes dos contatos)
 - 2026-02-06: API GET /api/leads/tags para listar tags únicas dos contatos
