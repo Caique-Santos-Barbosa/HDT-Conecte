@@ -15,6 +15,7 @@ const AVAILABLE_VARIABLES = [
   { key: "{{name}}", label: "Nome", description: "Nome do contato" },
   { key: "{{email}}", label: "Email", description: "Email do contato" },
   { key: "{{company}}", label: "Empresa", description: "Empresa do contato" },
+  { key: "{{template_name}}", label: "Modelo", description: "Nome do modelo de email" },
 ];
 
 function VariablesReference() {

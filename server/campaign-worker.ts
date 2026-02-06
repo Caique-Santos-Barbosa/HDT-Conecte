@@ -75,9 +75,10 @@ export async function startCampaignWorker(campaignId: number) {
       htmlContent = htmlContent.replace(/\{\{name\}\}/gi, lead.name || "");
       htmlContent = htmlContent.replace(/\{\{email\}\}/gi, lead.email);
       htmlContent = htmlContent.replace(/\{\{company\}\}/gi, lead.company || "");
+      htmlContent = htmlContent.replace(/\{\{template_name\}\}/gi, template.name);
 
       if (template.preheader) {
-        const preheaderHtml = `<div style="display:none;font-size:1px;color:#ffffff;line-height:1px;max-height:0px;max-width:0px;opacity:0;overflow:hidden;">${template.preheader.replace(/\{\{name\}\}/gi, lead.name || "").replace(/\{\{email\}\}/gi, lead.email).replace(/\{\{company\}\}/gi, lead.company || "")}</div>`;
+        const preheaderHtml = `<div style="display:none;font-size:1px;color:#ffffff;line-height:1px;max-height:0px;max-width:0px;opacity:0;overflow:hidden;">${template.preheader.replace(/\{\{name\}\}/gi, lead.name || "").replace(/\{\{email\}\}/gi, lead.email).replace(/\{\{company\}\}/gi, lead.company || "").replace(/\{\{template_name\}\}/gi, template.name)}</div>`;
         htmlContent = htmlContent.replace(/<body[^>]*>/i, (match) => `${match}${preheaderHtml}`);
       }
 
