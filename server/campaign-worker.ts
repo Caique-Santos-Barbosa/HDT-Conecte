@@ -1,6 +1,7 @@
 import { storage } from "./storage";
 import { sendEmail, getOrCreateTransporter, closeTransporter } from "./email";
 import type { Campaign } from "@shared/schema";
+import { convertBase64ImagesToHosted, getAppBaseUrl } from "./image-utils";
 
 const runningCampaigns = new Map<number, NodeJS.Timeout>();
 
@@ -43,6 +44,9 @@ export async function startCampaignWorker(campaignId: number) {
     return;
   }
   const template = templateResult;
+
+  const baseUrl = getAppBaseUrl();
+  let baseHtmlContent = convertBase64ImagesToHosted(template.htmlContent, baseUrl);
 
   const targetTags = campaign.targetTags && campaign.targetTags.length > 0
     ? campaign.targetTags
@@ -99,7 +103,7 @@ export async function startCampaignWorker(campaignId: number) {
         return;
       }
 
-      let htmlContent = template.htmlContent;
+      let htmlContent = baseHtmlContent;
       htmlContent = htmlContent.replace(/\{\{name\}\}/gi, lead.name || "");
       htmlContent = htmlContent.replace(/\{\{email\}\}/gi, lead.email);
       htmlContent = htmlContent.replace(/\{\{company\}\}/gi, lead.company || "");

@@ -7,6 +7,9 @@ import { z } from "zod";
 import multer from "multer";
 import { parse } from "csv-parse/sync";
 import * as XLSX from "xlsx";
+import * as fs from 'fs';
+import * as path from 'path';
+import * as crypto from 'crypto';
 import { testConnection, sendTestEmail } from "./email";
 import { startCampaignWorker, stopCampaign } from "./campaign-worker";
 
@@ -24,6 +27,55 @@ export async function registerRoutes(
   app: Express
 ): Promise<Server> {
   
+  app.get('/api/email-images/:filename', (req, res) => {
+    const { filename } = req.params;
+    if (!/^[a-zA-Z0-9_-]+\.[a-zA-Z]+$/.test(filename)) {
+      return res.status(400).json({ message: "Invalid filename" });
+    }
+    const filePath = path.join(process.cwd(), 'uploads', 'email-images', filename);
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).json({ message: "Image not found" });
+    }
+    res.setHeader('Cache-Control', 'public, max-age=31536000');
+    res.sendFile(filePath);
+  });
+
+  app.post('/api/email-images/upload', upload.single('image'), async (req, res) => {
+    try {
+      const uploadDir = path.join(process.cwd(), 'uploads', 'email-images');
+      if (!fs.existsSync(uploadDir)) {
+        fs.mkdirSync(uploadDir, { recursive: true });
+      }
+
+      let buffer: Buffer;
+      let ext: string;
+
+      if (req.file) {
+        buffer = req.file.buffer;
+        ext = path.extname(req.file.originalname) || '.png';
+      } else if (req.body.base64) {
+        const base64Data = req.body.base64.replace(/^data:image\/\w+;base64,/, '');
+        buffer = Buffer.from(base64Data, 'base64');
+        const match = req.body.base64.match(/^data:image\/(\w+);/);
+        ext = match ? `.${match[1] === 'jpeg' ? 'jpg' : match[1]}` : '.png';
+      } else {
+        return res.status(400).json({ message: "No image provided" });
+      }
+
+      const hash = crypto.createHash('md5').update(buffer).digest('hex');
+      const filename = `${hash}${ext}`;
+      const filePath = path.join(uploadDir, filename);
+
+      if (!fs.existsSync(filePath)) {
+        fs.writeFileSync(filePath, buffer);
+      }
+
+      res.json({ filename, path: `/api/email-images/${filename}` });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Upload failed" });
+    }
+  });
+
   // === CONFIG ===
   app.get(api.config.get.path, async (req, res) => {
     const config = await storage.getConfig();
