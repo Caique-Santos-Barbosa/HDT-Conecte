@@ -1,77 +1,381 @@
-import { useLeads, useCreateLead, useUpdateLead, useDeleteLead, useImportLeads, useAllTags } from "@/hooks/use-leads";
-import { useState, useEffect } from "react";
+import { useLeads, useCreateLead, useUpdateLead, useDeleteLead, useAllTags } from "@/hooks/use-leads";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Plus, Upload, Trash2, Search, Filter, Pencil, X, Tag, Download, ChevronLeft, ChevronRight } from "lucide-react";
+import { Progress } from "@/components/ui/progress";
+import { Card, CardContent } from "@/components/ui/card";
+import { Loader2, Plus, Upload, Trash2, Search, Filter, Pencil, X, Tag, Download, ChevronLeft, ChevronRight, CheckCircle2, XCircle, AlertTriangle, FileUp, Clock } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { insertLeadSchema, type Lead } from "@shared/schema";
+import { api } from "@shared/routes";
 import { z } from "zod";
+
+type ImportPhase = 'idle' | 'uploading' | 'parsing' | 'validating' | 'importing' | 'completed' | 'error';
+
+interface ImportProgress {
+  phase: ImportPhase;
+  message?: string;
+  total: number;
+  processed: number;
+  imported: number;
+  duplicates: number;
+  percentage: number;
+  estimatedSecondsLeft: number;
+  errors: string[];
+  totalRows?: number;
+}
+
+function formatTime(seconds: number): string {
+  if (seconds <= 0) return 'calculando...';
+  if (seconds < 60) return `${seconds}s`;
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${mins}m ${secs}s`;
+}
+
+function padNumber(n: number, width: number): string {
+  return String(n).padStart(width, '0');
+}
 
 function ImportDialog() {
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
-  const importLeads = useImportLeads();
+  const [progress, setProgress] = useState<ImportProgress>({
+    phase: 'idle',
+    total: 0,
+    processed: 0,
+    imported: 0,
+    duplicates: 0,
+    percentage: 0,
+    estimatedSecondsLeft: 0,
+    errors: [],
+  });
+  const [fileName, setFileName] = useState('');
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
-  const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const resetState = useCallback(() => {
+    setProgress({
+      phase: 'idle',
+      total: 0,
+      processed: 0,
+      imported: 0,
+      duplicates: 0,
+      percentage: 0,
+      estimatedSecondsLeft: 0,
+      errors: [],
+    });
+    setFileName('');
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  }, []);
+
+  const handleOpenChange = (isOpen: boolean) => {
+    if (!isOpen && (progress.phase === 'importing' || progress.phase === 'uploading' || progress.phase === 'parsing' || progress.phase === 'validating')) {
+      return;
+    }
+    setOpen(isOpen);
+    if (!isOpen) resetState();
+  };
+
+  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+
+    setFileName(file.name);
+    setProgress(p => ({ ...p, phase: 'uploading', message: 'Enviando arquivo...' }));
 
     const formData = new FormData();
     formData.append("file", file);
 
-    importLeads.mutate(formData, {
-      onSuccess: (data) => {
-        toast({ title: "Importação concluída", description: `${data.imported} contatos importados. ${data.duplicates} duplicados ignorados.` });
-        setOpen(false);
-      },
-      onError: (err) => toast({ variant: "destructive", title: "Falha na importação", description: err.message }),
-    });
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    try {
+      const response = await fetch(api.leads.import.path, {
+        method: 'POST',
+        body: formData,
+        credentials: 'include',
+        headers: { 'Accept': 'text/event-stream' },
+        signal: controller.signal,
+      });
+
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({ message: 'Erro desconhecido' }));
+        throw new Error(errData.message || 'Falha na importação');
+      }
+
+      const reader = response.body?.getReader();
+      if (!reader) throw new Error('Streaming não suportado');
+
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+
+        for (const line of lines) {
+          if (!line.startsWith('data: ')) continue;
+          const data = line.slice(6).trim();
+          if (data === '[DONE]') continue;
+
+          try {
+            const event = JSON.parse(data);
+
+            if (event.phase === 'parsing') {
+              setProgress(p => ({ ...p, phase: 'parsing', message: event.message }));
+            } else if (event.phase === 'validating') {
+              setProgress(p => ({
+                ...p,
+                phase: 'validating',
+                message: event.message,
+                totalRows: event.totalRows,
+              }));
+            } else if (event.phase === 'importing') {
+              setProgress(p => ({
+                ...p,
+                phase: 'importing',
+                total: event.total,
+                processed: event.processed,
+                imported: event.imported ?? p.imported,
+                duplicates: event.duplicates ?? p.duplicates,
+                percentage: event.percentage ?? p.percentage,
+                estimatedSecondsLeft: event.estimatedSecondsLeft ?? p.estimatedSecondsLeft,
+              }));
+            } else if (event.phase === 'completed') {
+              setProgress(p => ({
+                ...p,
+                phase: 'completed',
+                total: event.total,
+                processed: event.total,
+                imported: event.imported,
+                duplicates: event.duplicates,
+                percentage: 100,
+                estimatedSecondsLeft: 0,
+                errors: event.errors || [],
+              }));
+              queryClient.invalidateQueries({ queryKey: [api.leads.list.path] });
+              queryClient.invalidateQueries({ queryKey: [api.leads.tags.path] });
+            } else if (event.phase === 'error') {
+              setProgress(p => ({
+                ...p,
+                phase: 'error',
+                message: event.message,
+                errors: event.errors || [event.message],
+              }));
+            }
+          } catch {}
+        }
+      }
+    } catch (err: any) {
+      if (err.name !== 'AbortError') {
+        setProgress(p => ({
+          ...p,
+          phase: 'error',
+          message: err.message || 'Erro na importação',
+          errors: [err.message || 'Erro desconhecido'],
+        }));
+      }
+    }
   };
 
+  const isProcessing = ['uploading', 'parsing', 'validating', 'importing'].includes(progress.phase);
+  const digits = Math.max(String(progress.total).length, 1);
+
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         <Button variant="outline" className="gap-2" data-testid="button-import-leads">
           <Upload className="w-4 h-4" /> Importar
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Importar Contatos</DialogTitle>
         </DialogHeader>
-        <div className="grid gap-4 py-4">
-          <div className="flex items-center justify-center w-full">
-            <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed rounded-xl cursor-pointer hover:bg-muted/50 transition-colors border-muted-foreground/25">
-              <div className="flex flex-col items-center justify-center pt-5 pb-6">
-                {importLeads.isPending ? (
-                  <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
-                ) : (
-                  <>
+        <div className="grid gap-4 py-2">
+          {progress.phase === 'idle' && (
+            <>
+              <div className="flex items-center justify-center w-full">
+                <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed rounded-xl cursor-pointer hover:bg-muted/50 transition-colors border-muted-foreground/25">
+                  <div className="flex flex-col items-center justify-center pt-5 pb-6">
                     <Upload className="w-8 h-8 mb-3 text-muted-foreground" />
                     <p className="mb-2 text-sm text-muted-foreground"><span className="font-semibold">Clique para enviar</span> ou arraste e solte</p>
                     <p className="text-xs text-muted-foreground">CSV, XLSX, TXT ou JSON</p>
-                  </>
-                )}
+                  </div>
+                  <input ref={fileInputRef} type="file" accept=".csv,.xlsx,.xls,.txt,.json" className="hidden" onChange={handleFile} data-testid="input-import-file" />
+                </label>
               </div>
-              <input type="file" accept=".csv,.xlsx,.xls,.txt,.json" className="hidden" onChange={handleFile} disabled={importLeads.isPending} data-testid="input-import-file" />
-            </label>
-          </div>
-          <div className="flex items-center justify-between pt-2 border-t border-border/40">
-            <p className="text-xs text-muted-foreground">
-              Colunas aceitas: TAG, NOME_COMPLETO, EMAIL, TELEFONE, EMPRESA, CIDADE, ESTADO, CPF_CNPJ
-            </p>
-            <Button variant="ghost" size="sm" className="gap-1.5 text-xs" asChild data-testid="button-download-csv-template">
-              <a href="/api/leads/csv-template" download>
-                <Download className="w-3.5 h-3.5" /> Baixar Modelo
-              </a>
-            </Button>
-          </div>
+              <div className="flex items-center justify-between pt-2 border-t border-border/40">
+                <p className="text-xs text-muted-foreground">
+                  Colunas aceitas: TAG, NOME_COMPLETO, EMAIL, TELEFONE, EMPRESA, CIDADE, ESTADO, CPF_CNPJ
+                </p>
+                <Button variant="ghost" size="sm" className="gap-1.5 text-xs" asChild data-testid="button-download-csv-template">
+                  <a href="/api/leads/csv-template" download>
+                    <Download className="w-3.5 h-3.5" /> Baixar Modelo
+                  </a>
+                </Button>
+              </div>
+            </>
+          )}
+
+          {isProcessing && (
+            <div className="space-y-5" data-testid="import-progress-container">
+              <div className="flex items-center gap-3">
+                <div className="flex items-center justify-center w-10 h-10 rounded-lg bg-primary/10">
+                  <FileUp className="w-5 h-5 text-primary animate-pulse" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium truncate" data-testid="text-import-filename">{fileName}</p>
+                  <p className="text-xs text-muted-foreground" data-testid="text-import-phase">
+                    {progress.phase === 'uploading' && 'Enviando arquivo...'}
+                    {progress.phase === 'parsing' && 'Lendo arquivo...'}
+                    {progress.phase === 'validating' && `Validando ${progress.totalRows?.toLocaleString('pt-BR') || ''} registros...`}
+                    {progress.phase === 'importing' && 'Importando contatos...'}
+                  </p>
+                </div>
+              </div>
+
+              {progress.phase === 'importing' && progress.total > 0 && (
+                <>
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="font-mono font-medium tabular-nums" data-testid="text-import-counter">
+                        {padNumber(progress.processed, digits)} de {padNumber(progress.total, digits)}
+                      </span>
+                      <span className="text-muted-foreground font-mono tabular-nums" data-testid="text-import-percentage">
+                        {progress.percentage}%
+                      </span>
+                    </div>
+                    <Progress value={progress.percentage} data-testid="progress-import-bar" />
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-3">
+                    <Card className="bg-muted/30">
+                      <CardContent className="p-3 text-center">
+                        <p className="text-lg font-bold font-mono tabular-nums" data-testid="text-import-imported">{progress.imported.toLocaleString('pt-BR')}</p>
+                        <p className="text-xs text-muted-foreground">Novos</p>
+                      </CardContent>
+                    </Card>
+                    <Card className="bg-muted/30">
+                      <CardContent className="p-3 text-center">
+                        <p className="text-lg font-bold font-mono tabular-nums" data-testid="text-import-duplicates">{progress.duplicates.toLocaleString('pt-BR')}</p>
+                        <p className="text-xs text-muted-foreground">Atualizados</p>
+                      </CardContent>
+                    </Card>
+                    <Card className="bg-muted/30">
+                      <CardContent className="p-3 text-center">
+                        <div className="flex items-center justify-center gap-1">
+                          <Clock className="w-3.5 h-3.5 text-muted-foreground" />
+                          <p className="text-sm font-medium font-mono tabular-nums" data-testid="text-import-eta">{formatTime(progress.estimatedSecondsLeft)}</p>
+                        </div>
+                        <p className="text-xs text-muted-foreground">Tempo restante</p>
+                      </CardContent>
+                    </Card>
+                  </div>
+                </>
+              )}
+
+              {(progress.phase === 'uploading' || progress.phase === 'parsing' || progress.phase === 'validating') && (
+                <div className="flex justify-center">
+                  <Loader2 className="w-8 h-8 animate-spin text-primary" />
+                </div>
+              )}
+            </div>
+          )}
+
+          {progress.phase === 'completed' && (
+            <div className="space-y-4" data-testid="import-completed-container">
+              <div className="flex items-center gap-3">
+                <div className="flex items-center justify-center w-12 h-12 rounded-full bg-green-500/10">
+                  <CheckCircle2 className="w-6 h-6 text-green-500" />
+                </div>
+                <div>
+                  <p className="text-base font-semibold" data-testid="text-import-success-title">Importação Concluída</p>
+                  <p className="text-sm text-muted-foreground">{fileName}</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <Card className="bg-muted/30">
+                  <CardContent className="p-3 text-center">
+                    <p className="text-xl font-bold font-mono tabular-nums text-green-500" data-testid="text-final-imported">{progress.imported.toLocaleString('pt-BR')}</p>
+                    <p className="text-xs text-muted-foreground">Novos contatos</p>
+                  </CardContent>
+                </Card>
+                <Card className="bg-muted/30">
+                  <CardContent className="p-3 text-center">
+                    <p className="text-xl font-bold font-mono tabular-nums" data-testid="text-final-duplicates">{progress.duplicates.toLocaleString('pt-BR')}</p>
+                    <p className="text-xs text-muted-foreground">Atualizados</p>
+                  </CardContent>
+                </Card>
+                <Card className="bg-muted/30">
+                  <CardContent className="p-3 text-center">
+                    <p className="text-xl font-bold font-mono tabular-nums" data-testid="text-final-total">{progress.total.toLocaleString('pt-BR')}</p>
+                    <p className="text-xs text-muted-foreground">Total processado</p>
+                  </CardContent>
+                </Card>
+              </div>
+
+              {progress.errors.length > 0 && (
+                <div className="flex items-start gap-2 p-3 rounded-lg bg-yellow-500/10 border border-yellow-500/20">
+                  <AlertTriangle className="w-4 h-4 text-yellow-500 mt-0.5 shrink-0" />
+                  <div className="text-sm">
+                    {progress.errors.map((err, i) => (
+                      <p key={i} className="text-yellow-600 dark:text-yellow-400" data-testid={`text-import-warning-${i}`}>{err}</p>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <Button className="w-full" onClick={() => handleOpenChange(false)} data-testid="button-import-close">
+                Fechar
+              </Button>
+            </div>
+          )}
+
+          {progress.phase === 'error' && (
+            <div className="space-y-4" data-testid="import-error-container">
+              <div className="flex items-center gap-3">
+                <div className="flex items-center justify-center w-12 h-12 rounded-full bg-destructive/10">
+                  <XCircle className="w-6 h-6 text-destructive" />
+                </div>
+                <div>
+                  <p className="text-base font-semibold text-destructive" data-testid="text-import-error-title">Falha na Importação</p>
+                  <p className="text-sm text-muted-foreground">{fileName}</p>
+                </div>
+              </div>
+
+              {progress.errors.length > 0 && (
+                <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20 space-y-1">
+                  {progress.errors.map((err, i) => (
+                    <p key={i} className="text-sm text-destructive" data-testid={`text-import-error-${i}`}>{err}</p>
+                  ))}
+                </div>
+              )}
+
+              <div className="flex gap-2">
+                <Button variant="outline" className="flex-1" onClick={resetState} data-testid="button-import-retry">
+                  Tentar Novamente
+                </Button>
+                <Button variant="outline" className="flex-1" onClick={() => handleOpenChange(false)} data-testid="button-import-close-error">
+                  Fechar
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
       </DialogContent>
     </Dialog>

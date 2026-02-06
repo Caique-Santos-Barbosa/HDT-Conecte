@@ -137,12 +137,30 @@ export async function registerRoutes(
 
     req.setTimeout(600000);
     res.setTimeout(600000);
+
+    const useSSE = req.headers.accept?.includes('text/event-stream') || false;
+    
+    if (useSSE) {
+      res.setHeader('Content-Type', 'text/event-stream');
+      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('Connection', 'keep-alive');
+      res.setHeader('X-Accel-Buffering', 'no');
+      res.flushHeaders();
+    }
+
+    const sendEvent = (data: any) => {
+      if (useSSE) {
+        res.write(`data: ${JSON.stringify(data)}\n\n`);
+      }
+    };
     
     let rows: any[] = [];
     
     try {
       const mime = req.file.mimetype;
       const buffer = req.file.buffer;
+
+      sendEvent({ phase: 'parsing', message: 'Lendo arquivo...' });
       
       if (mime.includes("csv") || req.file.originalname.endsWith(".csv") || req.file.originalname.endsWith(".txt")) {
         rows = parse(buffer, {
@@ -158,11 +176,15 @@ export async function registerRoutes(
       } else if (mime.includes("json")) {
         rows = JSON.parse(buffer.toString("utf-8"));
       }
+
+      sendEvent({ phase: 'validating', message: 'Validando registros...', totalRows: rows.length });
       
       const errors: string[] = [];
       const leadsToUpsert: any[] = [];
+      let skippedNoEmail = 0;
 
-      for (const row of rows) {
+      for (let idx = 0; idx < rows.length; idx++) {
+        const row = rows[idx];
         const email = row.email || row.Email || row.EMAIL || row.E_MAIL || row['E-MAIL'];
         const firstName = row.PRIMEIRO_NOME || row.primeiro_nome || row.firstName || row.first_name;
         const lastName = row.SOBRENOME || row.sobrenome || row.lastName || row.last_name;
@@ -175,7 +197,10 @@ export async function registerRoutes(
         const document = row.document || row.Document || row.cpf_cnpj || row.CPF_CNPJ || row.cpf || row.CPF || row.cnpj || row.CNPJ || row['CPF/CNPJ'];
         const tag = row.tag || row.Tag || row.TAG;
         
-        if (!email) continue;
+        if (!email) {
+          skippedNoEmail++;
+          continue;
+        }
         
         const tags: string[] = [];
         if (tag) {
@@ -196,12 +221,51 @@ export async function registerRoutes(
         });
       }
 
-      const result = await storage.bulkUpsertLeads(leadsToUpsert);
-      
-      res.json({ imported: result.imported, duplicates: result.duplicates, errors });
+      if (skippedNoEmail > 0) {
+        errors.push(`${skippedNoEmail} linha(s) ignorada(s) por falta de email`);
+      }
+
+      const total = leadsToUpsert.length;
+      sendEvent({ phase: 'importing', message: 'Importando contatos...', total, processed: 0, imported: 0, duplicates: 0 });
+
+      const startTime = Date.now();
+
+      const result = await storage.bulkUpsertLeads(leadsToUpsert, (processed, imported, duplicates) => {
+        const elapsed = Date.now() - startTime;
+        const rate = processed / (elapsed / 1000);
+        const remaining = total - processed;
+        const estimatedSecondsLeft = rate > 0 ? Math.ceil(remaining / rate) : 0;
+
+        sendEvent({
+          phase: 'importing',
+          total,
+          processed,
+          imported,
+          duplicates,
+          estimatedSecondsLeft,
+          percentage: Math.round((processed / total) * 100),
+        });
+      });
+
+      const finalData = { imported: result.imported, duplicates: result.duplicates, errors };
+      sendEvent({ phase: 'completed', ...finalData, total });
+
+      if (useSSE) {
+        res.write(`data: [DONE]\n\n`);
+        res.end();
+      } else {
+        res.json(finalData);
+      }
     } catch (err) {
       console.error(err);
-      res.status(500).json({ message: "Failed to parse file", imported: 0, duplicates: 0, errors: ["Parse error"] });
+      const errorMsg = err instanceof Error ? err.message : 'Erro desconhecido ao processar arquivo';
+      if (useSSE) {
+        sendEvent({ phase: 'error', message: errorMsg, errors: [errorMsg] });
+        res.write(`data: [DONE]\n\n`);
+        res.end();
+      } else {
+        res.status(500).json({ message: "Failed to parse file", imported: 0, duplicates: 0, errors: ["Parse error"] });
+      }
     }
   });
 

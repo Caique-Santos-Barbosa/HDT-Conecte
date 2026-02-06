@@ -22,7 +22,7 @@ export interface IStorage {
   updateLead(id: number, lead: Partial<InsertLead>): Promise<Lead>;
   deleteLead(id: number): Promise<void>;
   bulkAction(ids: number[], action: 'delete' | 'tag' | 'status', value?: string): Promise<number>;
-  bulkUpsertLeads(leadsData: InsertLead[]): Promise<{ imported: number; duplicates: number }>;
+  bulkUpsertLeads(leadsData: InsertLead[], onProgress?: (processed: number, imported: number, duplicates: number) => void): Promise<{ imported: number; duplicates: number }>;
   
   getTemplates(): Promise<Template[]>;
   getTemplate(id: number): Promise<Template | undefined>;
@@ -202,7 +202,7 @@ export class DatabaseStorage implements IStorage {
     return 0;
   }
 
-  async bulkUpsertLeads(leadsData: InsertLead[]): Promise<{ imported: number; duplicates: number }> {
+  async bulkUpsertLeads(leadsData: InsertLead[], onProgress?: (processed: number, imported: number, duplicates: number) => void): Promise<{ imported: number; duplicates: number }> {
     if (leadsData.length === 0) return { imported: 0, duplicates: 0 };
 
     const BATCH_SIZE = 500;
@@ -240,6 +240,10 @@ export class DatabaseStorage implements IStorage {
 
       totalDuplicates += dupsInBatch;
       totalImported += batch.length - dupsInBatch;
+
+      if (onProgress) {
+        onProgress(Math.min(i + batch.length, leadsData.length), totalImported, totalDuplicates);
+      }
     }
 
     return { imported: totalImported, duplicates: totalDuplicates };
