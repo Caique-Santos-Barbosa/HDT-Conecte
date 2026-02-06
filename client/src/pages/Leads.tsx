@@ -754,7 +754,7 @@ export default function Leads() {
                 <TableRow key={lead.id} className="hover:bg-white/5 border-border/40" data-testid={`row-lead-${lead.id}`}>
                   <TableCell className="font-medium">{lead.name || "-"}</TableCell>
                   <TableCell>{lead.email}</TableCell>
-                  <TableCell>{lead.phone || "-"}</TableCell>
+                  <TableCell className="whitespace-nowrap">{lead.phone || "-"}</TableCell>
                   <TableCell>{lead.company || "-"}</TableCell>
                   <TableCell className="text-sm">
                     {lead.city || lead.state ? `${lead.city || ""}${lead.city && lead.state ? "/" : ""}${lead.state || ""}` : "-"}
