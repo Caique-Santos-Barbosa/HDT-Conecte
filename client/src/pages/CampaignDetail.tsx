@@ -3,7 +3,7 @@ import { useParams, Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, Loader2, RefreshCw } from "lucide-react";
+import { ArrowLeft, Loader2, RefreshCw, Tag } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
@@ -79,6 +79,14 @@ export default function CampaignDetail() {
             <Badge variant="outline">{statusLabels[campaign.status] || campaign.status}</Badge>
             <span className="text-sm text-muted-foreground">{campaign.subject}</span>
           </div>
+          {campaign.targetTags && campaign.targetTags.length > 0 && (
+            <div className="flex items-center gap-1.5 flex-wrap mt-2">
+              <Tag className="w-3.5 h-3.5 text-muted-foreground" />
+              {campaign.targetTags.map((tag: string) => (
+                <Badge key={tag} variant="secondary" className="text-xs" data-testid={`badge-detail-tag-${tag}`}>{tag}</Badge>
+              ))}
+            </div>
+          )}
         </div>
         {canRetry && (
           <AlertDialog>

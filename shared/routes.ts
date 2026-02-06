@@ -128,6 +128,17 @@ export const api = {
       responses: {
         200: z.array(z.string()),
       }
+    },
+    count: {
+      method: 'GET' as const,
+      path: '/api/leads/count',
+      input: z.object({
+        tags: z.string().optional(),
+      }).optional(),
+      responses: {
+        200: z.object({ count: z.number() }),
+        500: errorSchemas.internal,
+      }
     }
   },
 

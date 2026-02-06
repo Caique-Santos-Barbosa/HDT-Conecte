@@ -8,6 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Progress } from "@/components/ui/progress";
 import { Card, CardContent } from "@/components/ui/card";
 import { Loader2, Plus, Upload, Trash2, Search, Filter, Pencil, X, Tag, Download, ChevronLeft, ChevronRight, CheckCircle2, XCircle, AlertTriangle, FileUp, Clock } from "lucide-react";
@@ -742,27 +743,31 @@ export default function Leads() {
       </div>
 
       {allTags.length > 0 && (
-        <div className="flex gap-1.5 flex-wrap items-center bg-card/50 p-3 rounded-xl border border-border/40 backdrop-blur-sm">
-          <Filter className="w-4 h-4 text-muted-foreground mr-1" />
-          <Badge 
-            variant={!filterTag ? "default" : "outline"} 
-            className="cursor-pointer"
-            onClick={() => setFilterTag("")}
-            data-testid="button-filter-all"
-          >
-            Todos
-          </Badge>
-          {allTags.map(tag => (
-            <Badge 
-              key={tag} 
-              variant={filterTag === tag ? "default" : "outline"} 
-              className="cursor-pointer"
-              onClick={() => setFilterTag(filterTag === tag ? "" : tag)}
-              data-testid={`button-filter-tag-${tag}`}
-            >
-              {tag}
-            </Badge>
-          ))}
+        <div className="flex items-center gap-3">
+          <div className="max-w-xs flex-1">
+            <Select value={filterTag || "all"} onValueChange={(v) => setFilterTag(v === "all" ? "" : v)}>
+              <SelectTrigger data-testid="select-filter-tag">
+                <div className="flex items-center gap-2">
+                  <Filter className="w-4 h-4 text-muted-foreground" />
+                  <SelectValue placeholder={`Todas as tags (${allTags.length})`} />
+                </div>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todas as tags ({allTags.length})</SelectItem>
+                {allTags.map(tag => (
+                  <SelectItem key={tag} value={tag}>{tag}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          {filterTag && (
+            <div className="flex items-center gap-1.5">
+              <Badge variant="default" data-testid={`badge-filter-tag-${filterTag}`}>{filterTag}</Badge>
+              <Button variant="ghost" size="icon" onClick={() => setFilterTag("")} data-testid="button-clear-filter">
+                <X className="w-3 h-3" />
+              </Button>
+            </div>
+          )}
         </div>
       )}
 

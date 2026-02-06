@@ -386,7 +386,7 @@ function PreviewDialog({ content, subject, preheader }: { content: string; subje
             className="w-full h-full" 
             style={{ minHeight: "400px" }}
             title="Preview" 
-            sandbox="allow-same-origin"
+            sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
           />
         </div>
       </DialogContent>

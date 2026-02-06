@@ -72,6 +72,17 @@ export async function registerRoutes(
     res.json(tags);
   });
 
+  app.get(api.leads.count.path, async (req, res) => {
+    try {
+      const tagsParam = req.query.tags as string | undefined;
+      const tags = tagsParam ? tagsParam.split(',').filter(Boolean) : undefined;
+      const leads = await storage.getLeadsForCampaign(tags);
+      res.json({ count: leads.length });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
   app.delete('/api/leads/all', async (_req, res) => {
     try {
       const count = await storage.deleteAllLeads();
@@ -490,19 +501,28 @@ export async function registerRoutes(
       const existingLead = existingLeadsResult.data.find(l => l.email.toLowerCase() === input.email.toLowerCase());
 
       if (existingLead) {
-        // Lead exists - add the form tag if not already present
         const currentTags = existingLead.tags || [];
-        if (!currentTags.includes(form.tag)) {
-          await storage.updateLead(existingLead.id, {
-            tags: [...currentTags, form.tag],
-            name: toTitleCase(input.name) || existingLead.name,
-            phone: input.phone || existingLead.phone,
-            company: input.company || existingLead.company,
-            source: input.howFound || existingLead.source,
+        if (currentTags.includes(form.tag)) {
+          return res.status(200).json({ 
+            success: true, 
+            alreadyRegistered: true, 
+            message: "Você já está inscrito(a) neste evento!",
+            lead: {
+              name: existingLead.name,
+              email: existingLead.email,
+              phone: existingLead.phone,
+              company: existingLead.company,
+            }
           });
         }
+        await storage.updateLead(existingLead.id, {
+          tags: [...currentTags, form.tag],
+          name: toTitleCase(input.name) || existingLead.name,
+          phone: input.phone || existingLead.phone,
+          company: input.company || existingLead.company,
+          source: input.howFound || existingLead.source,
+        });
       } else {
-        // New lead - create with the form tag
         await storage.createLead({
           name: toTitleCase(input.name) || null,
           email: input.email,
@@ -516,7 +536,7 @@ export async function registerRoutes(
 
       await storage.incrementFormSubmissions(form.id);
 
-      res.status(201).json({ success: true, message: "Inscrição realizada com sucesso!" });
+      res.status(201).json({ success: true, alreadyRegistered: false, message: "Inscrição realizada com sucesso!" });
     } catch (err: any) {
       if (err.name === 'ZodError') {
         return res.status(400).json({ message: "E-mail inválido" });

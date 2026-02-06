@@ -1,7 +1,7 @@
 import { useCampaigns, useCreateCampaign, useUpdateCampaign, useDeleteCampaign, useCampaignAction } from "@/hooks/use-campaigns";
 import { useTemplates } from "@/hooks/use-templates";
-import { useAllTags } from "@/hooks/use-leads";
-import { useState, useEffect } from "react";
+import { useAllTags, useLeads } from "@/hooks/use-leads";
+import { useState, useEffect, useRef } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Plus, Play, Pause, ChevronRight, Pencil, Trash2, X, Tag } from "lucide-react";
+import { Loader2, Plus, Play, Pause, ChevronRight, Pencil, Trash2, X, Tag, Search } from "lucide-react";
 import { format } from "date-fns";
 import { Progress } from "@/components/ui/progress";
 import type { Campaign } from "@shared/schema";
@@ -31,6 +31,76 @@ interface CampaignFormData {
   targetTags: string[];
   batchSize: number;
   batchInterval: number;
+}
+
+function TagSearchDropdown({ allTags, selectedTags, onSelect }: { allTags: string[]; selectedTags: string[]; onSelect: (tag: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const availableTags = allTags.filter(t => !selectedTags.includes(t));
+  const filteredTags = availableTags.filter(t => t.toLowerCase().includes(search.toLowerCase()));
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  return (
+    <div className="relative" ref={dropdownRef}>
+      <Button
+        type="button"
+        variant="outline"
+        className="flex items-center gap-2 w-full justify-start"
+        onClick={() => { setOpen(!open); setTimeout(() => inputRef.current?.focus(), 50); }}
+        data-testid="tag-search-dropdown-trigger"
+      >
+        <Search className="w-3.5 h-3.5 text-muted-foreground" />
+        <span className="text-sm text-muted-foreground">
+          {availableTags.length === 0 ? "Todas as tags selecionadas" : "Pesquisar tags..."}
+        </span>
+      </Button>
+      {open && availableTags.length > 0 && (
+        <div className="absolute z-50 w-full mt-1 border rounded-md bg-popover shadow-md" data-testid="tag-search-dropdown-list">
+          <div className="p-2 border-b">
+            <Input
+              ref={inputRef}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Filtrar tags..."
+              data-testid="input-search-tags"
+            />
+          </div>
+          <div className="max-h-40 overflow-y-auto p-1">
+            {filteredTags.length === 0 ? (
+              <p className="text-xs text-muted-foreground text-center py-2">Nenhuma tag encontrada</p>
+            ) : (
+              filteredTags.map(tag => (
+                <Button
+                  key={tag}
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="flex items-center gap-2 w-full justify-start text-sm"
+                  onClick={() => { onSelect(tag); setSearch(""); }}
+                  data-testid={`button-add-tag-${tag}`}
+                >
+                  <Tag className="w-3.5 h-3.5 text-muted-foreground" />
+                  {tag}
+                </Button>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function CampaignDialog({ 
@@ -57,6 +127,7 @@ function CampaignDialog({
     batchSize: 50,
     batchInterval: 60,
   });
+  const [leadCount, setLeadCount] = useState<number | null>(null);
 
   useEffect(() => {
     if (editCampaign) {
@@ -72,7 +143,24 @@ function CampaignDialog({
       setFormData({ name: "", subject: "", templateId: 0, targetTags: [], batchSize: 50, batchInterval: 60 });
     }
     setStep(1);
+    setLeadCount(null);
   }, [editCampaign, open]);
+
+  useEffect(() => {
+    if (step === 3 || step === 2) {
+      const fetchCount = async () => {
+        try {
+          const tagsParam = formData.targetTags.length > 0 ? `?tags=${formData.targetTags.join(',')}` : "";
+          const res = await fetch(`/api/leads/count${tagsParam}`, { credentials: "include" });
+          if (res.ok) {
+            const data = await res.json();
+            setLeadCount(data.count);
+          }
+        } catch {}
+      };
+      fetchCount();
+    }
+  }, [step, formData.targetTags]);
 
   const handleSave = () => {
     if (editCampaign) {
@@ -145,7 +233,6 @@ function CampaignDialog({
                         type="button"
                         variant="ghost"
                         size="icon"
-                        className="h-5 w-5"
                         onClick={() => setFormData({...formData, targetTags: formData.targetTags.filter(t => t !== tag)})}
                         data-testid={`button-remove-tag-${tag}`}
                       >
@@ -156,31 +243,20 @@ function CampaignDialog({
                 </div>
               )}
               {allTags && allTags.length > 0 ? (
-                <div className="border rounded-md p-2 max-h-32 overflow-y-auto space-y-1" data-testid="tag-selector-list">
-                  {allTags
-                    .filter(tag => !formData.targetTags?.includes(tag))
-                    .map(tag => (
-                      <Button
-                        key={tag}
-                        type="button"
-                        variant="ghost"
-                        className="flex items-center gap-2 w-full justify-start text-sm"
-                        onClick={() => setFormData({...formData, targetTags: [...(formData.targetTags || []), tag]})}
-                        data-testid={`button-add-tag-${tag}`}
-                      >
-                        <Tag className="w-3.5 h-3.5 text-muted-foreground" />
-                        {tag}
-                      </Button>
-                    ))
-                  }
-                  {allTags.filter(tag => !formData.targetTags?.includes(tag)).length === 0 && (
-                    <p className="text-xs text-muted-foreground text-center py-1">Todas as tags foram selecionadas</p>
-                  )}
-                </div>
+                <TagSearchDropdown
+                  allTags={allTags}
+                  selectedTags={formData.targetTags || []}
+                  onSelect={(tag) => setFormData({...formData, targetTags: [...(formData.targetTags || []), tag]})}
+                />
               ) : (
                 <p className="text-xs text-muted-foreground">Nenhuma tag cadastrada nos leads.</p>
               )}
             </div>
+            {leadCount !== null && (
+              <p className="text-sm text-muted-foreground" data-testid="text-step2-lead-count">
+                {leadCount.toLocaleString("pt-BR")} lead(s) serão incluídos nesta campanha
+              </p>
+            )}
             <div className="space-y-2">
               <Label>Tamanho do Lote (emails por lote)</Label>
               <Input 
@@ -208,14 +284,30 @@ function CampaignDialog({
 
         {step === 3 && (
           <div className="space-y-4">
-            <div className="bg-muted/50 p-4 rounded-lg space-y-2 text-sm">
+            <div className="bg-muted/50 p-4 rounded-lg space-y-3 text-sm">
               <p><span className="font-semibold">Nome:</span> {formData.name}</p>
               <p><span className="font-semibold">Assunto:</span> {formData.subject}</p>
               <p><span className="font-semibold">Modelo:</span> {templates?.find(t => t.id === formData.templateId)?.name || formData.templateId}</p>
               <p><span className="font-semibold">Controle de envio:</span> {formData.batchSize} emails a cada {formData.batchInterval}s</p>
-              {formData.targetTags && formData.targetTags.length > 0 && (
-                <p><span className="font-semibold">Tags:</span> {formData.targetTags.join(', ')}</p>
-              )}
+              <div>
+                <span className="font-semibold">Tags de Destino:</span>{" "}
+                {formData.targetTags && formData.targetTags.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5 mt-1">
+                    {formData.targetTags.map(tag => (
+                      <Badge key={tag} variant="default" data-testid={`confirm-tag-${tag}`}>{tag}</Badge>
+                    ))}
+                  </div>
+                ) : (
+                  <span className="text-muted-foreground">Todos os leads</span>
+                )}
+              </div>
+              <div className="pt-2 border-t border-border/40">
+                <span className="font-semibold">Total de Leads:</span>{" "}
+                <span className="text-lg font-bold" data-testid="text-lead-count">
+                  {leadCount !== null ? leadCount.toLocaleString("pt-BR") : <Loader2 className="inline w-4 h-4 animate-spin" />}
+                </span>
+                <span className="text-muted-foreground ml-1">destinatários</span>
+              </div>
             </div>
             <div className="flex gap-2">
               <Button variant="outline" onClick={() => setStep(2)} className="flex-1" data-testid="button-campaign-back-2">Voltar</Button>
@@ -325,6 +417,14 @@ export default function Campaigns() {
                       <p className="text-sm text-muted-foreground">
                         Assunto: {campaign.subject} &bull; Criada em {format(new Date(campaign.createdAt!), 'dd/MM/yyyy')}
                       </p>
+                      {campaign.targetTags && campaign.targetTags.length > 0 && (
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <Tag className="w-3 h-3 text-muted-foreground" />
+                          {campaign.targetTags.map(tag => (
+                            <Badge key={tag} variant="secondary" className="text-xs" data-testid={`badge-campaign-tag-${campaign.id}-${tag}`}>{tag}</Badge>
+                          ))}
+                        </div>
+                      )}
                     </div>
 
                     <div className="flex-1 md:max-w-xs space-y-2">

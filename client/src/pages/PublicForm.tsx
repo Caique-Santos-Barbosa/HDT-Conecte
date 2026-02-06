@@ -66,6 +66,8 @@ export default function PublicForm({ params }: { params: { slug: string } }) {
   const slug = params.slug;
   const [formData, setFormData] = useState<Record<string, string>>({});
   const [submitted, setSubmitted] = useState(false);
+  const [alreadyRegistered, setAlreadyRegistered] = useState(false);
+  const [registeredLead, setRegisteredLead] = useState<{ name?: string; email?: string; phone?: string; company?: string } | null>(null);
   const [howFoundOther, setHowFoundOther] = useState(false);
 
   const { data: form, isLoading, error } = useQuery<LeadForm>({
@@ -82,8 +84,13 @@ export default function PublicForm({ params }: { params: { slug: string } }) {
       const res = await apiRequest("POST", `/api/f/${slug}`, data);
       return res.json();
     },
-    onSuccess: () => {
-      setSubmitted(true);
+    onSuccess: (data: any) => {
+      if (data.alreadyRegistered) {
+        setAlreadyRegistered(true);
+        setRegisteredLead(data.lead || null);
+      } else {
+        setSubmitted(true);
+      }
     },
   });
 
@@ -124,8 +131,9 @@ export default function PublicForm({ params }: { params: { slug: string } }) {
   const d = getDesign(form);
   const fields = (form.fields as string[]) || ["name", "email"];
 
-  if (submitted) {
+  if (submitted || alreadyRegistered) {
     const btnColor = d.button?.bgColor || form.accentColor || "#cc2020";
+    const isAlready = alreadyRegistered;
     return (
       <div
         className="min-h-screen flex items-center justify-center p-4"
@@ -147,20 +155,63 @@ export default function PublicForm({ params }: { params: { slug: string } }) {
           <div className="flex flex-col items-center text-center">
             <div
               className="w-16 h-16 rounded-full flex items-center justify-center mb-4"
-              style={{ backgroundColor: `${btnColor}20` }}
+              style={{ backgroundColor: isAlready ? "#f59e0b20" : `${btnColor}20` }}
             >
-              <CheckCircle2 className="w-8 h-8" style={{ color: btnColor }} />
+              {isAlready ? (
+                <AlertCircle className="w-8 h-8" style={{ color: "#f59e0b" }} />
+              ) : (
+                <CheckCircle2 className="w-8 h-8" style={{ color: btnColor }} />
+              )}
             </div>
             <h2
               className="text-2xl font-bold mb-2"
               style={{ color: d.title?.color || "#ffffff" }}
               data-testid="text-success-title"
             >
-              Inscrição Confirmada!
+              {isAlready ? "Inscrição Já Realizada!" : "Inscrição Confirmada!"}
             </h2>
             <p style={{ color: d.subtitle?.color || "rgba(255,255,255,0.6)" }}>
-              Sua inscrição foi realizada com sucesso. Você receberá mais informações por e-mail.
+              {isAlready
+                ? "Seus dados já estão cadastrados para este evento."
+                : "Sua inscrição foi realizada com sucesso. Você receberá mais informações por e-mail."}
             </p>
+            {isAlready && registeredLead && (
+              <div
+                style={{
+                  marginTop: 16,
+                  padding: 16,
+                  borderRadius: 8,
+                  backgroundColor: "rgba(255,255,255,0.05)",
+                  border: "1px solid rgba(255,255,255,0.1)",
+                  width: "100%",
+                  textAlign: "left",
+                }}
+              >
+                <p style={{ color: d.subtitle?.color || "rgba(255,255,255,0.6)", fontSize: 12, marginBottom: 8, fontWeight: 600 }}>
+                  Dados cadastrados:
+                </p>
+                {registeredLead.name && (
+                  <p style={{ color: d.title?.color || "#ffffff", fontSize: 14, marginBottom: 4 }} data-testid="text-registered-name">
+                    <strong>Nome:</strong> {registeredLead.name}
+                  </p>
+                )}
+                {registeredLead.email && (
+                  <p style={{ color: d.title?.color || "#ffffff", fontSize: 14, marginBottom: 4 }} data-testid="text-registered-email">
+                    <strong>E-mail:</strong> {registeredLead.email}
+                  </p>
+                )}
+                {registeredLead.phone && (
+                  <p style={{ color: d.title?.color || "#ffffff", fontSize: 14, marginBottom: 4 }} data-testid="text-registered-phone">
+                    <strong>Celular:</strong> {registeredLead.phone}
+                  </p>
+                )}
+                {registeredLead.company && (
+                  <p style={{ color: d.title?.color || "#ffffff", fontSize: 14 }} data-testid="text-registered-company">
+                    <strong>Empresa:</strong> {registeredLead.company}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </div>
