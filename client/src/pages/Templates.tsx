@@ -119,7 +119,34 @@ function TemplateDialog({
       const reader = new FileReader();
       reader.onload = (e) => {
         const text = e.target?.result;
-        if (typeof text === 'string') setContent(text);
+        if (typeof text === 'string') {
+          setContent(text);
+
+          const parser = new DOMParser();
+          const doc = parser.parseFromString(text, "text/html");
+
+          const titleEl = doc.querySelector("title");
+          if (titleEl?.textContent?.trim() && !subject) {
+            setSubject(titleEl.textContent.trim());
+          }
+
+          const preheaderEl = doc.querySelector('div[style*="display:none"], div[style*="display: none"], span[style*="display:none"], span[style*="display: none"]');
+          if (preheaderEl?.textContent?.trim() && !preheader) {
+            setPreheader(preheaderEl.textContent.trim());
+          }
+
+          if (!preheader && !preheaderEl) {
+            const metaPreheader = doc.querySelector('meta[name="preheader"], meta[name="preview"]');
+            if (metaPreheader?.getAttribute("content")?.trim()) {
+              setPreheader(metaPreheader.getAttribute("content")!.trim());
+            }
+          }
+
+          if (!name && file.name) {
+            const fileName = file.name.replace(/\.html?$/i, "").replace(/[-_]/g, " ");
+            setName(fileName.charAt(0).toUpperCase() + fileName.slice(1));
+          }
+        }
       };
       reader.readAsText(file);
     }
