@@ -40,6 +40,9 @@ export interface IStorage {
   getCampaignLogs(campaignId: number): Promise<CampaignLog[]>;
   addCampaignLog(log: Omit<CampaignLog, "id">): Promise<void>;
   
+  getLeadsForCampaign(tags?: string[]): Promise<Lead[]>;
+  deleteAllLeads(): Promise<number>;
+  
   getStats(): Promise<any>;
   
   getLeadForms(): Promise<LeadForm[]>;
@@ -115,6 +118,24 @@ export class DatabaseStorage implements IStorage {
     const data = await dataQuery.orderBy(desc(leads.importedAt)).limit(pageSize).offset(offset);
 
     return { data, total };
+  }
+
+  async getLeadsForCampaign(tags?: string[]): Promise<Lead[]> {
+    const conditions = [eq(leads.status, 'active' as any)];
+    
+    if (tags && tags.length > 0) {
+      const tagConditions = tags.map(tag => sql`${tag} = ANY(${leads.tags})`);
+      conditions.push(sql`(${sql.join(tagConditions, sql` OR `)})`);
+    }
+
+    const whereClause = sql.join(conditions, sql` AND `);
+    return await db.select().from(leads).where(whereClause);
+  }
+
+  async deleteAllLeads(): Promise<number> {
+    await db.execute(sql`DELETE FROM campaign_logs`);
+    const result = await db.execute(sql`DELETE FROM leads`);
+    return Number(result.rowCount || 0);
   }
 
   async getAllTags(): Promise<string[]> {

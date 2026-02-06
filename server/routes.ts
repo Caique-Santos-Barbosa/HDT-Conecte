@@ -65,6 +65,15 @@ export async function registerRoutes(
     res.json(tags);
   });
 
+  app.delete('/api/leads/all', async (_req, res) => {
+    try {
+      const count = await storage.deleteAllLeads();
+      res.json({ message: `${count} contato(s) removido(s) com sucesso.`, count });
+    } catch (err: any) {
+      res.status(500).json({ message: "Erro ao limpar contatos: " + (err.message || "Erro interno") });
+    }
+  });
+
   app.get(api.leads.list.path, async (req, res) => {
     const search = req.query.search as string | undefined;
     const tag = req.query.tag as string | undefined;

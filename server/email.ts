@@ -9,6 +9,22 @@ export interface EmailOptions {
   senderEmail: string;
 }
 
+let cachedTransporter: nodemailer.Transporter | null = null;
+let cachedConfigHash: string | null = null;
+
+function configHash(config: Config): string {
+  return JSON.stringify({
+    method: config.method,
+    smtpHost: config.smtpHost,
+    smtpPort: config.smtpPort,
+    senderEmail: config.senderEmail,
+    smtpPassword: config.smtpPassword,
+    graphTenantId: config.graphTenantId,
+    graphClientId: config.graphClientId,
+    graphClientSecret: config.graphClientSecret,
+  });
+}
+
 export async function createTransporter(config: Config) {
   if (config.method === "smtp") {
     if (!config.smtpHost || !config.senderEmail || !config.smtpPassword) {
@@ -29,6 +45,10 @@ export async function createTransporter(config: Config) {
       tls: {
         rejectUnauthorized: false,
       },
+      pool: true,
+      maxConnections: 5,
+      maxMessages: 100,
+      rateLimit: 10,
     });
   }
 
@@ -48,14 +68,38 @@ export async function createTransporter(config: Config) {
         clientSecret: config.graphClientSecret,
         tenantId: config.graphTenantId,
       },
+      pool: true,
+      maxConnections: 3,
+      maxMessages: 50,
     } as any);
   }
 
   throw new Error("Método de envio não configurado.");
 }
 
+export async function getOrCreateTransporter(config: Config): Promise<nodemailer.Transporter> {
+  const hash = configHash(config);
+  if (cachedTransporter && cachedConfigHash === hash) {
+    return cachedTransporter;
+  }
+  if (cachedTransporter) {
+    cachedTransporter.close();
+  }
+  cachedTransporter = await createTransporter(config);
+  cachedConfigHash = hash;
+  return cachedTransporter;
+}
+
+export function closeTransporter() {
+  if (cachedTransporter) {
+    cachedTransporter.close();
+    cachedTransporter = null;
+    cachedConfigHash = null;
+  }
+}
+
 export async function sendEmail(config: Config, options: EmailOptions): Promise<void> {
-  const transporter = await createTransporter(config);
+  const transporter = await getOrCreateTransporter(config);
 
   await transporter.sendMail({
     from: `"${options.senderName}" <${options.senderEmail}>`,
@@ -69,6 +113,7 @@ export async function testConnection(config: Config): Promise<{ success: boolean
   try {
     const transporter = await createTransporter(config);
     await transporter.verify();
+    transporter.close();
     return { success: true, message: "Conexão verificada com sucesso!" };
   } catch (err: any) {
     return { success: false, message: `Falha na conexão: ${err.message}` };

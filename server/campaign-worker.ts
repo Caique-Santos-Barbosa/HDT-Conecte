@@ -1,6 +1,6 @@
 import { storage } from "./storage";
-import { sendEmail } from "./email";
-import type { Config, Campaign } from "@shared/schema";
+import { sendEmail, getOrCreateTransporter, closeTransporter } from "./email";
+import type { Campaign } from "@shared/schema";
 
 const runningCampaigns = new Map<number, NodeJS.Timeout>();
 
@@ -9,6 +9,9 @@ export function stopCampaign(campaignId: number) {
   if (interval) {
     clearTimeout(interval);
     runningCampaigns.delete(campaignId);
+  }
+  if (runningCampaigns.size === 0) {
+    closeTransporter();
   }
 }
 
@@ -30,13 +33,10 @@ export async function startCampaignWorker(campaignId: number) {
     return;
   }
 
-  const leads = await storage.getLeads(
-    campaign.targetTags && campaign.targetTags.length > 0
-      ? { tag: campaign.targetTags[0] }
-      : {}
-  );
-
-  const activeLeads = leads.filter(l => l.status === "active");
+  const targetTags = campaign.targetTags && campaign.targetTags.length > 0
+    ? campaign.targetTags
+    : undefined;
+  const activeLeads = await storage.getLeadsForCampaign(targetTags);
 
   await storage.updateCampaign(campaignId, {
     totalLeads: activeLeads.length,
@@ -52,7 +52,9 @@ export async function startCampaignWorker(campaignId: number) {
     return;
   }
 
-  const batchSize = campaign.batchSize || 30;
+  await getOrCreateTransporter(config);
+
+  const batchSize = campaign.batchSize || 50;
   const batchInterval = (campaign.batchInterval || 60) * 1000;
   let offset = 0;
 
@@ -69,6 +71,9 @@ export async function startCampaignWorker(campaignId: number) {
       stopCampaign(campaignId);
       return;
     }
+
+    let batchSent = 0;
+    let batchFailed = 0;
 
     for (const lead of batch) {
       let htmlContent = template.htmlContent;
@@ -108,6 +113,7 @@ export async function startCampaignWorker(campaignId: number) {
           sentAt: new Date(),
           attemptCount: 1,
         });
+        batchSent++;
       } catch (err: any) {
         await storage.addCampaignLog({
           campaignId: campaign.id,
@@ -118,8 +124,11 @@ export async function startCampaignWorker(campaignId: number) {
           sentAt: new Date(),
           attemptCount: 1,
         });
+        batchFailed++;
       }
     }
+
+    console.log(`Campanha ${campaignId}: lote ${Math.floor(offset / batchSize) + 1} - ${batchSent} enviados, ${batchFailed} falhas (${offset + batch.length}/${pendingLeads.length})`);
 
     offset += batchSize;
 
@@ -129,6 +138,10 @@ export async function startCampaignWorker(campaignId: number) {
     } else {
       await storage.updateCampaign(campaignId, { status: "completed" });
       stopCampaign(campaignId);
+      if (runningCampaigns.size === 0) {
+        closeTransporter();
+      }
+      console.log(`Campanha ${campaignId}: concluída!`);
     }
   }
 
