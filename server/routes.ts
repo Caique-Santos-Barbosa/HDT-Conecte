@@ -192,6 +192,17 @@ export async function registerRoutes(
     res.json(template);
   });
   
+  app.put(api.templates.update.path, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const input = api.templates.update.input.parse(req.body);
+      const template = await storage.updateTemplate(id, input);
+      res.json(template);
+    } catch (err) {
+      res.status(400).json({ message: "Dados inválidos para atualização do modelo" });
+    }
+  });
+
   app.delete(api.templates.delete.path, async (req, res) => {
     try {
       const id = parseInt(req.params.id);

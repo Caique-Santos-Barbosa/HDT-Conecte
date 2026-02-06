@@ -24,6 +24,7 @@ export interface IStorage {
   getTemplates(): Promise<Template[]>;
   getTemplate(id: number): Promise<Template | undefined>;
   createTemplate(template: InsertTemplate): Promise<Template>;
+  updateTemplate(id: number, updates: Partial<InsertTemplate>): Promise<Template>;
   deleteTemplate(id: number): Promise<void>;
   getTemplateUsage(id: number): Promise<number>;
   
@@ -154,6 +155,14 @@ export class DatabaseStorage implements IStorage {
   async createTemplate(insertTemplate: InsertTemplate): Promise<Template> {
     const [template] = await db.insert(templates).values(insertTemplate).returning();
     return template;
+  }
+
+  async updateTemplate(id: number, updates: Partial<InsertTemplate>): Promise<Template> {
+    const [updated] = await db.update(templates)
+      .set(updates)
+      .where(eq(templates.id, id))
+      .returning();
+    return updated;
   }
 
   async deleteTemplate(id: number): Promise<void> {

@@ -1,32 +1,64 @@
-import { useTemplates, useCreateTemplate, useDeleteTemplate } from "@/hooks/use-templates";
-import { useState } from "react";
+import { useTemplates, useCreateTemplate, useUpdateTemplate, useDeleteTemplate } from "@/hooks/use-templates";
+import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Loader2, Plus, Trash2, Eye } from "lucide-react";
+import { Loader2, Plus, Trash2, Eye, Pencil } from "lucide-react";
+import type { Template } from "@shared/schema";
 
-function CreateTemplateDialog() {
-  const [open, setOpen] = useState(false);
+function TemplateDialog({ 
+  editTemplate, 
+  open, 
+  onOpenChange 
+}: { 
+  editTemplate?: Template | null; 
+  open: boolean; 
+  onOpenChange: (open: boolean) => void;
+}) {
   const [name, setName] = useState("");
   const [subject, setSubject] = useState("");
   const [content, setContent] = useState("");
   const createTemplate = useCreateTemplate();
+  const updateTemplate = useUpdateTemplate();
   const { toast } = useToast();
+  const isEditing = !!editTemplate;
+
+  useEffect(() => {
+    if (editTemplate) {
+      setName(editTemplate.name);
+      setSubject(editTemplate.subject);
+      setContent(editTemplate.htmlContent);
+    } else {
+      setName("");
+      setSubject("");
+      setContent("");
+    }
+  }, [editTemplate, open]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    createTemplate.mutate({ name, subject, htmlContent: content }, {
-      onSuccess: () => {
-        setOpen(false);
-        setName(""); setSubject(""); setContent("");
-        toast({ title: "Modelo criado" });
-      },
-      onError: () => toast({ variant: "destructive", title: "Falha ao criar modelo" }),
-    });
+    if (isEditing) {
+      updateTemplate.mutate({ id: editTemplate.id, name, subject, htmlContent: content }, {
+        onSuccess: () => {
+          onOpenChange(false);
+          toast({ title: "Modelo atualizado" });
+        },
+        onError: (err) => toast({ variant: "destructive", title: "Erro", description: err.message }),
+      });
+    } else {
+      createTemplate.mutate({ name, subject, htmlContent: content }, {
+        onSuccess: () => {
+          onOpenChange(false);
+          setName(""); setSubject(""); setContent("");
+          toast({ title: "Modelo criado" });
+        },
+        onError: () => toast({ variant: "destructive", title: "Falha ao criar modelo" }),
+      });
+    }
   };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -41,16 +73,13 @@ function CreateTemplateDialog() {
     }
   };
 
+  const isPending = createTemplate.isPending || updateTemplate.isPending;
+
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button className="gap-2 bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-primary/20" data-testid="button-new-template">
-          <Plus className="w-4 h-4" /> Novo Modelo
-        </Button>
-      </DialogTrigger>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[600px]">
         <DialogHeader>
-          <DialogTitle>Criar Modelo de Email</DialogTitle>
+          <DialogTitle>{isEditing ? "Editar Modelo de Email" : "Criar Modelo de Email"}</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid gap-2">
@@ -75,8 +104,8 @@ function CreateTemplateDialog() {
               data-testid="textarea-template-content"
             />
           </div>
-          <Button type="submit" className="w-full" disabled={createTemplate.isPending} data-testid="button-save-template">
-            {createTemplate.isPending ? <Loader2 className="animate-spin mr-2 w-4 h-4" /> : "Salvar Modelo"}
+          <Button type="submit" className="w-full" disabled={isPending} data-testid="button-save-template">
+            {isPending ? <Loader2 className="animate-spin mr-2 w-4 h-4" /> : (isEditing ? "Salvar Alterações" : "Salvar Modelo")}
           </Button>
         </form>
       </DialogContent>
@@ -85,11 +114,12 @@ function CreateTemplateDialog() {
 }
 
 function PreviewDialog({ content }: { content: string }) {
+  const [open, setOpen] = useState(false);
   return (
-    <Dialog>
-      <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className="gap-2" data-testid="button-preview-template"><Eye className="w-4 h-4" /> Visualizar</Button>
-      </DialogTrigger>
+    <Dialog open={open} onOpenChange={setOpen}>
+      <Button variant="outline" size="sm" className="gap-2" onClick={() => setOpen(true)} data-testid="button-preview-template">
+        <Eye className="w-4 h-4" /> Visualizar
+      </Button>
       <DialogContent className="max-w-[800px] h-[80vh]">
         <DialogHeader>
           <DialogTitle>Pré-visualização do Modelo</DialogTitle>
@@ -111,6 +141,8 @@ export default function Templates() {
   const { data: templates, isLoading } = useTemplates();
   const deleteTemplate = useDeleteTemplate();
   const { toast } = useToast();
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingTemplate, setEditingTemplate] = useState<Template | null>(null);
 
   const handleDelete = (id: number) => {
     if (confirm("Excluir este modelo?")) {
@@ -121,6 +153,16 @@ export default function Templates() {
     }
   };
 
+  const handleEdit = (template: Template) => {
+    setEditingTemplate(template);
+    setDialogOpen(true);
+  };
+
+  const handleNew = () => {
+    setEditingTemplate(null);
+    setDialogOpen(true);
+  };
+
   return (
     <div className="space-y-8">
       <div className="flex items-center justify-between">
@@ -128,12 +170,24 @@ export default function Templates() {
           <h2 className="text-3xl font-bold font-display text-gradient-primary">Modelos de Email</h2>
           <p className="text-muted-foreground mt-2">Gerencie seus modelos de email HTML.</p>
         </div>
-        <CreateTemplateDialog />
+        <Button className="gap-2" onClick={handleNew} data-testid="button-new-template">
+          <Plus className="w-4 h-4" /> Novo Modelo
+        </Button>
       </div>
+
+      <TemplateDialog 
+        editTemplate={editingTemplate} 
+        open={dialogOpen} 
+        onOpenChange={(open) => { setDialogOpen(open); if (!open) setEditingTemplate(null); }} 
+      />
 
       {isLoading ? (
         <div className="grid gap-6 md:grid-cols-3">
           {[1,2,3].map(i => <div key={i} className="h-64 bg-card/50 rounded-xl animate-pulse" />)}
+        </div>
+      ) : templates?.length === 0 ? (
+        <div className="text-center py-16 text-muted-foreground">
+          Nenhum modelo encontrado. Crie seu primeiro modelo para começar.
         </div>
       ) : (
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
@@ -148,17 +202,27 @@ export default function Templates() {
                    {template.htmlContent.slice(0, 300)}...
                  </div>
               </CardContent>
-              <CardFooter className="flex justify-between">
+              <CardFooter className="flex justify-between gap-2">
                 <PreviewDialog content={template.htmlContent} />
-                <Button 
-                  variant="ghost" 
-                  size="sm" 
-                  className="text-muted-foreground hover:text-destructive"
-                  onClick={() => handleDelete(template.id)}
-                  data-testid={`button-delete-template-${template.id}`}
-                >
-                  <Trash2 className="w-4 h-4" />
-                </Button>
+                <div className="flex gap-1">
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    onClick={() => handleEdit(template)}
+                    data-testid={`button-edit-template-${template.id}`}
+                  >
+                    <Pencil className="w-4 h-4" />
+                  </Button>
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    className="text-muted-foreground hover:text-destructive"
+                    onClick={() => handleDelete(template.id)}
+                    data-testid={`button-delete-template-${template.id}`}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
+                </div>
               </CardFooter>
             </Card>
           ))}

@@ -141,6 +141,14 @@ export const api = {
         404: errorSchemas.notFound,
       }
     },
+    update: {
+      method: 'PUT' as const,
+      path: '/api/templates/:id',
+      input: insertTemplateSchema.partial(),
+      responses: {
+        200: z.custom<typeof templates.$inferSelect>(),
+      }
+    },
     delete: {
       method: 'DELETE' as const,
       path: '/api/templates/:id',
