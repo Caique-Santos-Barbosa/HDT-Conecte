@@ -1,8 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { api, buildUrl, type CreateLeadRequest, type BulkActionRequest } from "@shared/routes";
+import { api, buildUrl } from "@shared/routes";
 import { InsertLead } from "@shared/schema";
 
-export function useLeads(filters?: { search?: string; tag?: string; status?: string }) {
+export function useLeads(filters?: { search?: string; tag?: string; status?: string; page?: number; pageSize?: number }) {
   return useQuery({
     queryKey: [api.leads.list.path, filters],
     queryFn: async () => {
@@ -11,10 +11,12 @@ export function useLeads(filters?: { search?: string; tag?: string; status?: str
       if (filters?.search) params.append("search", filters.search);
       if (filters?.tag) params.append("tag", filters.tag);
       if (filters?.status) params.append("status", filters.status);
+      if (filters?.page) params.append("page", filters.page.toString());
+      if (filters?.pageSize) params.append("pageSize", (filters.pageSize || 50).toString());
       
       const res = await fetch(`${url}?${params.toString()}`, { credentials: "include" });
       if (!res.ok) throw new Error("Failed to fetch leads");
-      return api.leads.list.responses[200].parse(await res.json());
+      return res.json() as Promise<{ data: any[]; total: number; page: number; pageSize: number }>;
     },
   });
 }
@@ -22,7 +24,7 @@ export function useLeads(filters?: { search?: string; tag?: string; status?: str
 export function useCreateLead() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (data: CreateLeadRequest) => {
+    mutationFn: async (data: InsertLead) => {
       const res = await fetch(api.leads.create.path, {
         method: api.leads.create.method,
         headers: { "Content-Type": "application/json" },
@@ -72,7 +74,7 @@ export function useDeleteLead() {
 export function useBulkLeads() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (data: BulkActionRequest) => {
+    mutationFn: async (data: { ids: number[]; action: 'delete' | 'tag' | 'status'; value?: string }) => {
       const res = await fetch(api.leads.bulk.path, {
         method: api.leads.bulk.method,
         headers: { "Content-Type": "application/json" },

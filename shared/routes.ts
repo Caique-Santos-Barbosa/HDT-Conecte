@@ -62,9 +62,16 @@ export const api = {
         search: z.string().optional(),
         tag: z.string().optional(),
         status: z.string().optional(),
+        page: z.coerce.number().optional(),
+        pageSize: z.coerce.number().optional(),
       }).optional(),
       responses: {
-        200: z.array(z.custom<typeof leads.$inferSelect>()),
+        200: z.object({
+          data: z.array(z.custom<typeof leads.$inferSelect>()),
+          total: z.number(),
+          page: z.number(),
+          pageSize: z.number(),
+        }),
       }
     },
     create: {

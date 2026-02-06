@@ -15,13 +15,14 @@ export interface IStorage {
   getConfig(): Promise<Config | undefined>;
   updateConfig(config: InsertConfig): Promise<Config>;
   
-  getLeads(filters?: { search?: string; tag?: string; status?: string }): Promise<Lead[]>;
+  getLeads(filters?: { search?: string; tag?: string; status?: string; page?: number; pageSize?: number }): Promise<{ data: Lead[]; total: number }>;
   getLead(id: number): Promise<Lead | undefined>;
   getAllTags(): Promise<string[]>;
   createLead(lead: InsertLead): Promise<Lead>;
   updateLead(id: number, lead: Partial<InsertLead>): Promise<Lead>;
   deleteLead(id: number): Promise<void>;
   bulkAction(ids: number[], action: 'delete' | 'tag' | 'status', value?: string): Promise<number>;
+  bulkUpsertLeads(leadsData: InsertLead[]): Promise<{ imported: number; duplicates: number }>;
   
   getTemplates(): Promise<Template[]>;
   getTemplate(id: number): Promise<Template | undefined>;
@@ -70,8 +71,7 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
-  async getLeads(filters?: { search?: string; tag?: string; status?: string }): Promise<Lead[]> {
-    let query = db.select().from(leads);
+  async getLeads(filters?: { search?: string; tag?: string; status?: string; page?: number; pageSize?: number }): Promise<{ data: Lead[]; total: number }> {
     const conditions = [];
 
     if (filters?.search) {
@@ -93,12 +93,28 @@ export class DatabaseStorage implements IStorage {
       conditions.push(eq(leads.status, filters.status));
     }
 
-    if (conditions.length > 0) {
+    const whereClause = conditions.length > 0 ? sql.join(conditions, sql` AND `) : undefined;
+
+    let countQuery = db.select({ count: sql<number>`count(*)` }).from(leads);
+    if (whereClause) {
       // @ts-ignore
-      query = query.where(sql.join(conditions, sql` AND `));
+      countQuery = countQuery.where(whereClause);
     }
-    
-    return await query.orderBy(desc(leads.importedAt));
+    const [countResult] = await countQuery;
+    const total = Number(countResult.count);
+
+    const page = filters?.page || 1;
+    const pageSize = filters?.pageSize || 50;
+    const offset = (page - 1) * pageSize;
+
+    let dataQuery = db.select().from(leads);
+    if (whereClause) {
+      // @ts-ignore
+      dataQuery = dataQuery.where(whereClause);
+    }
+    const data = await dataQuery.orderBy(desc(leads.importedAt)).limit(pageSize).offset(offset);
+
+    return { data, total };
   }
 
   async getAllTags(): Promise<string[]> {
@@ -161,6 +177,49 @@ export class DatabaseStorage implements IStorage {
     }
     
     return 0;
+  }
+
+  async bulkUpsertLeads(leadsData: InsertLead[]): Promise<{ imported: number; duplicates: number }> {
+    if (leadsData.length === 0) return { imported: 0, duplicates: 0 };
+
+    const BATCH_SIZE = 500;
+    let totalImported = 0;
+    let totalDuplicates = 0;
+
+    for (let i = 0; i < leadsData.length; i += BATCH_SIZE) {
+      const batch = leadsData.slice(i, i + BATCH_SIZE);
+
+      const emails = batch.map(l => l.email.toLowerCase().trim());
+      const existingCount = await db.select({ count: sql<number>`count(*)` })
+        .from(leads)
+        .where(sql`LOWER(email) = ANY(${sql`ARRAY[${sql.join(emails.map(e => sql`${e}`), sql`, `)}]`}::text[])`);
+      const dupsInBatch = Number(existingCount[0]?.count || 0);
+
+      await db.insert(leads)
+        .values(batch)
+        .onConflictDoUpdate({
+          target: leads.email,
+          set: {
+            name: sql`COALESCE(NULLIF(EXCLUDED.name, ''), leads.name)`,
+            company: sql`COALESCE(NULLIF(EXCLUDED.company, ''), leads.company)`,
+            phone: sql`COALESCE(NULLIF(EXCLUDED.phone, ''), leads.phone)`,
+            city: sql`COALESCE(NULLIF(EXCLUDED.city, ''), leads.city)`,
+            state: sql`COALESCE(NULLIF(EXCLUDED.state, ''), leads.state)`,
+            document: sql`COALESCE(NULLIF(EXCLUDED.document, ''), leads.document)`,
+            tags: sql`(
+              SELECT ARRAY(SELECT DISTINCT unnest FROM unnest(
+                COALESCE(leads.tags, ARRAY[]::text[]) || COALESCE(EXCLUDED.tags, ARRAY[]::text[])
+              ) WHERE unnest IS NOT NULL)
+            )`,
+            status: sql`EXCLUDED.status`,
+          },
+        });
+
+      totalDuplicates += dupsInBatch;
+      totalImported += batch.length - dupsInBatch;
+    }
+
+    return { imported: totalImported, duplicates: totalDuplicates };
   }
 
   async getTemplates(): Promise<Template[]> {

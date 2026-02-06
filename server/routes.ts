@@ -10,7 +10,7 @@ import * as XLSX from "xlsx";
 import { testConnection, sendTestEmail } from "./email";
 import { startCampaignWorker, stopCampaign } from "./campaign-worker";
 
-const upload = multer({ storage: multer.memoryStorage() });
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 * 1024 * 1024 } });
 
 export async function registerRoutes(
   httpServer: Server,
@@ -66,13 +66,13 @@ export async function registerRoutes(
   });
 
   app.get(api.leads.list.path, async (req, res) => {
-    const filters = {
-      search: req.query.search as string,
-      tag: req.query.tag as string,
-      status: req.query.status as string,
-    };
-    const leads = await storage.getLeads(filters);
-    res.json(leads);
+    const search = req.query.search as string | undefined;
+    const tag = req.query.tag as string | undefined;
+    const status = req.query.status as string | undefined;
+    const page = req.query.page ? parseInt(req.query.page as string) : 1;
+    const pageSize = req.query.pageSize ? parseInt(req.query.pageSize as string) : 50;
+    const result = await storage.getLeads({ search, tag, status, page, pageSize });
+    res.json({ data: result.data, total: result.total, page, pageSize });
   });
 
   app.post(api.leads.create.path, async (req, res) => {
@@ -125,6 +125,9 @@ export async function registerRoutes(
 
   app.post(api.leads.import.path, upload.single('file'), async (req, res) => {
     if (!req.file) return res.status(400).json({ message: "No file uploaded" });
+
+    req.setTimeout(600000);
+    res.setTimeout(600000);
     
     let rows: any[] = [];
     
@@ -147,9 +150,8 @@ export async function registerRoutes(
         rows = JSON.parse(buffer.toString("utf-8"));
       }
       
-      let imported = 0;
-      let duplicates = 0;
       const errors: string[] = [];
+      const leadsToUpsert: any[] = [];
 
       for (const row of rows) {
         const email = row.email || row.Email || row.EMAIL || row.E_MAIL || row['E-MAIL'];
@@ -171,43 +173,23 @@ export async function registerRoutes(
           const tagStr = tag.toString().trim();
           if (tagStr) tags.push(tagStr);
         }
-        
-        try {
-          const existing = await storage.getLeads({ search: email.trim() });
-          const exactMatch = existing.find(l => l.email.toLowerCase() === email.trim().toLowerCase());
-          
-          if (exactMatch) {
-            const mergedTags = Array.from(new Set([...(exactMatch.tags || []), ...tags]));
-            await storage.updateLead(exactMatch.id, {
-              name: name?.trim() || exactMatch.name,
-              company: company?.trim() || exactMatch.company,
-              phone: phone?.toString().trim() || exactMatch.phone,
-              city: city?.trim() || exactMatch.city,
-              state: state?.trim() || exactMatch.state,
-              document: document?.toString().trim() || exactMatch.document,
-              tags: mergedTags,
-            });
-            duplicates++;
-          } else {
-            await storage.createLead({
-              email: email.trim(),
-              name: name?.trim(),
-              company: company?.trim(),
-              phone: phone?.toString().trim(),
-              city: city?.trim(),
-              state: state?.trim(),
-              document: document?.toString().trim(),
-              tags,
-              status: 'active'
-            });
-            imported++;
-          }
-        } catch (e) {
-          errors.push(`Failed to import ${email}`);
-        }
+
+        leadsToUpsert.push({
+          email: email.trim(),
+          name: name?.trim() || null,
+          company: company?.trim() || null,
+          phone: phone?.toString().trim() || null,
+          city: city?.trim() || null,
+          state: state?.trim() || null,
+          document: document?.toString().trim() || null,
+          tags,
+          status: 'active'
+        });
       }
+
+      const result = await storage.bulkUpsertLeads(leadsToUpsert);
       
-      res.json({ imported, duplicates, errors });
+      res.json({ imported: result.imported, duplicates: result.duplicates, errors });
     } catch (err) {
       console.error(err);
       res.status(500).json({ message: "Failed to parse file", imported: 0, duplicates: 0, errors: ["Parse error"] });
@@ -406,8 +388,8 @@ export async function registerRoutes(
       const input = api.leadForms.publicSubmit.input.parse(req.body);
 
       // Check if lead already exists by email
-      const existingLeads = await storage.getLeads({ search: input.email });
-      const existingLead = existingLeads.find(l => l.email.toLowerCase() === input.email.toLowerCase());
+      const existingLeadsResult = await storage.getLeads({ search: input.email, page: 1, pageSize: 1000 });
+      const existingLead = existingLeadsResult.data.find(l => l.email.toLowerCase() === input.email.toLowerCase());
 
       if (existingLead) {
         // Lead exists - add the form tag if not already present

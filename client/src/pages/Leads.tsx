@@ -1,5 +1,5 @@
-import { useLeads, useCreateLead, useUpdateLead, useDeleteLead, useImportLeads } from "@/hooks/use-leads";
-import { useState } from "react";
+import { useLeads, useCreateLead, useUpdateLead, useDeleteLead, useImportLeads, useAllTags } from "@/hooks/use-leads";
+import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Plus, Upload, Trash2, Search, Filter, Pencil, X, Tag, Download } from "lucide-react";
+import { Loader2, Plus, Upload, Trash2, Search, Filter, Pencil, X, Tag, Download, ChevronLeft, ChevronRight } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { insertLeadSchema, type Lead } from "@shared/schema";
@@ -291,11 +291,18 @@ function TagsField({ form }: { form: any }) {
 export default function Leads() {
   const [search, setSearch] = useState("");
   const [filterTag, setFilterTag] = useState("");
-  const { data: leads, isLoading } = useLeads({ search, tag: filterTag || undefined });
+  const [page, setPage] = useState(1);
+  const { data: leadsData, isLoading } = useLeads({ search, tag: filterTag || undefined, page, pageSize: 50 });
+  const leads = leadsData?.data;
+  const totalLeads = leadsData?.total || 0;
+  const totalPages = Math.ceil(totalLeads / 50);
   const deleteLead = useDeleteLead();
   const { toast } = useToast();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingLead, setEditingLead] = useState<Lead | null>(null);
+  const { data: allTags = [] } = useAllTags();
+
+  useEffect(() => { setPage(1); }, [search, filterTag]);
 
   const handleDelete = (id: number) => {
     if (confirm("Tem certeza que deseja excluir este contato?")) {
@@ -315,8 +322,6 @@ export default function Leads() {
     setEditingLead(null);
     setDialogOpen(true);
   };
-
-  const allTags = Array.from(new Set(leads?.flatMap(l => l.tags || []) || []));
 
   return (
     <div className="space-y-8">
@@ -410,7 +415,7 @@ export default function Leads() {
                   <TableCell className="text-sm">{lead.document || "-"}</TableCell>
                   <TableCell>
                     <div className="flex gap-1 flex-wrap">
-                      {lead.tags?.map((tag) => (
+                      {lead.tags?.map((tag: string) => (
                         <Badge key={tag} variant="secondary" className="text-xs">{tag}</Badge>
                       ))}
                     </div>
@@ -446,6 +451,38 @@ export default function Leads() {
             )}
           </TableBody>
         </Table>
+        {totalLeads > 0 && (
+          <div className="flex items-center justify-between px-4 py-3 border-t border-border/40">
+            <span className="text-sm text-muted-foreground">
+              Mostrando {Math.min((page - 1) * 50 + 1, totalLeads)}-{Math.min(page * 50, totalLeads)} de {totalLeads} contatos
+            </span>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setPage(p => Math.max(1, p - 1))}
+                disabled={page <= 1}
+                data-testid="button-prev-page"
+              >
+                <ChevronLeft className="w-4 h-4" />
+                Anterior
+              </Button>
+              <span className="text-sm text-muted-foreground px-2">
+                Página {page} de {totalPages}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                disabled={page >= totalPages}
+                data-testid="button-next-page"
+              >
+                Próxima
+                <ChevronRight className="w-4 h-4" />
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
