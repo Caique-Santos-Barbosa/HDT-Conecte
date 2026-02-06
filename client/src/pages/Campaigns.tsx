@@ -1,16 +1,16 @@
-import { useCampaigns, useCreateCampaign, useUpdateCampaign, useCampaignAction } from "@/hooks/use-campaigns";
+import { useCampaigns, useCreateCampaign, useUpdateCampaign, useDeleteCampaign, useCampaignAction } from "@/hooks/use-campaigns";
 import { useTemplates } from "@/hooks/use-templates";
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Plus, Play, Pause, ChevronRight, Pencil } from "lucide-react";
+import { Loader2, Plus, Play, Pause, ChevronRight, Pencil, Trash2 } from "lucide-react";
 import { format } from "date-fns";
 import { Progress } from "@/components/ui/progress";
 import type { Campaign } from "@shared/schema";
@@ -180,7 +180,7 @@ function CampaignDialog({
               <Button variant="outline" onClick={() => setStep(2)} className="flex-1" data-testid="button-campaign-back-2">Voltar</Button>
               <Button 
                 onClick={handleSave} 
-                className="flex-1 bg-primary text-primary-foreground"
+                className="flex-1"
                 disabled={isPending}
                 data-testid="button-campaign-save"
               >
@@ -198,6 +198,7 @@ function CampaignDialog({
 export default function Campaigns() {
   const { data: campaigns, isLoading } = useCampaigns();
   const campaignAction = useCampaignAction();
+  const deleteCampaign = useDeleteCampaign();
   const { toast } = useToast();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingCampaign, setEditingCampaign] = useState<Campaign | null>(null);
@@ -208,6 +209,15 @@ export default function Campaigns() {
       onSuccess: () => toast({ title: `Campanha ${actionLabels[action]}` }),
       onError: (err) => toast({ variant: "destructive", title: "Erro", description: err.message }),
     });
+  };
+
+  const handleDelete = (id: number) => {
+    if (confirm("Tem certeza que deseja excluir esta campanha e todos os seus logs de envio?")) {
+      deleteCampaign.mutate(id, {
+        onSuccess: () => toast({ title: "Campanha excluída" }),
+        onError: (err) => toast({ variant: "destructive", title: "Erro", description: err.message }),
+      });
+    }
   };
 
   const handleEdit = (campaign: Campaign) => {
@@ -228,7 +238,7 @@ export default function Campaigns() {
           <p className="text-muted-foreground mt-2">Crie, agende e acompanhe seus envios de email.</p>
         </div>
         <Button 
-          className="gap-2 bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-primary/20"
+          className="gap-2"
           onClick={handleNew}
           data-testid="button-new-campaign"
         >
@@ -267,8 +277,6 @@ export default function Campaigns() {
                         <Badge variant={
                           campaign.status === 'running' ? 'default' : 
                           campaign.status === 'completed' ? 'secondary' : 'outline'
-                        } className={
-                          campaign.status === 'running' ? 'bg-blue-500/10 text-blue-400 border-blue-500/20' : ''
                         }>
                           {statusLabels[campaign.status] || campaign.status}
                         </Badge>
@@ -307,6 +315,17 @@ export default function Campaigns() {
                           <Pause className="w-4 h-4 mr-2" /> Pausar
                         </Button>
                       )}
+
+                      <Button 
+                        size="sm" 
+                        variant="ghost" 
+                        className="text-muted-foreground hover:text-destructive"
+                        onClick={() => handleDelete(campaign.id)} 
+                        disabled={deleteCampaign.isPending}
+                        data-testid={`button-delete-campaign-${campaign.id}`}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
                       
                       <Link href={`/campaigns/${campaign.id}`}>
                         <Button variant="ghost" size="icon" data-testid={`button-detail-campaign-${campaign.id}`}>

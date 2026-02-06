@@ -6,9 +6,10 @@ import { api } from "@shared/routes";
 import { z } from "zod";
 import multer from "multer";
 import { parse } from "csv-parse/sync";
-import * as XLSX from "xlsx"; // Will need to install
+import * as XLSX from "xlsx";
+import { testConnection, sendTestEmail } from "./email";
+import { startCampaignWorker, stopCampaign } from "./campaign-worker";
 
-// Configure upload storage (memory for parsing)
 const upload = multer({ storage: multer.memoryStorage() });
 
 export async function registerRoutes(
@@ -33,9 +34,29 @@ export async function registerRoutes(
   });
   
   app.post(api.config.test.path, async (req, res) => {
-     // TODO: Implement actual email sending test with nodemailer/graph
-     // For now, mock success to unblock UI dev
-     res.json({ success: true, message: "Connection test successful (Mock)" });
+    try {
+      const config = await storage.getConfig();
+      if (!config) {
+        return res.status(400).json({ success: false, message: "Nenhuma configuração salva. Salve as configurações primeiro." });
+      }
+      
+      const { email } = req.body;
+      if (email) {
+        const result = await sendTestEmail(config, email);
+        if (!result.success) {
+          return res.status(400).json(result);
+        }
+        return res.json(result);
+      }
+      
+      const result = await testConnection(config);
+      if (!result.success) {
+        return res.status(400).json(result);
+      }
+      res.json(result);
+    } catch (err: any) {
+      res.status(500).json({ success: false, message: err.message || "Erro interno" });
+    }
   });
 
   // === LEADS ===
@@ -57,6 +78,8 @@ export async function registerRoutes(
     } catch (err) {
       if (err instanceof z.ZodError) {
         res.status(400).json({ message: err.errors[0].message });
+      } else {
+        res.status(400).json({ message: "Erro ao criar contato" });
       }
     }
   });
@@ -88,14 +111,12 @@ export async function registerRoutes(
     }
   });
 
-  // File Import Endpoint
   app.post(api.leads.import.path, upload.single('file'), async (req, res) => {
     if (!req.file) return res.status(400).json({ message: "No file uploaded" });
     
     let rows: any[] = [];
     
     try {
-      // Determine format
       const mime = req.file.mimetype;
       const buffer = req.file.buffer;
       
@@ -104,7 +125,7 @@ export async function registerRoutes(
           columns: true,
           skip_empty_lines: true,
           trim: true,
-          delimiter: [',', ';', '\t', '|'] // Auto-detect delimiter
+          delimiter: [',', ';', '\t', '|']
         });
       } else if (mime.includes("sheet") || mime.includes("excel") || req.file.originalname.match(/\.xlsx?$/)) {
         const workbook = XLSX.read(buffer, { type: "buffer" });
@@ -114,13 +135,11 @@ export async function registerRoutes(
         rows = JSON.parse(buffer.toString("utf-8"));
       }
       
-      // Process rows
       let imported = 0;
-      let duplicates = 0; // In our case createLead handles upsert, so effectively we count all valid ones
+      let duplicates = 0;
       const errors: string[] = [];
 
       for (const row of rows) {
-        // Map common column names
         const email = row.email || row.Email || row.EMAIL;
         const name = row.name || row.Name || row.nome || row.Nome;
         const company = row.company || row.Company || row.empresa || row.Empresa;
@@ -174,9 +193,17 @@ export async function registerRoutes(
   });
   
   app.delete(api.templates.delete.path, async (req, res) => {
-    const id = parseInt(req.params.id);
-    await storage.deleteTemplate(id);
-    res.status(204).send();
+    try {
+      const id = parseInt(req.params.id);
+      const usedByCampaigns = await storage.getTemplateUsage(id);
+      if (usedByCampaigns > 0) {
+        return res.status(400).json({ message: `Este modelo está em uso por ${usedByCampaigns} campanha(s). Exclua as campanhas primeiro.` });
+      }
+      await storage.deleteTemplate(id);
+      res.status(204).send();
+    } catch (err: any) {
+      res.status(500).json({ message: "Falha ao excluir modelo" });
+    }
   });
 
   // === CAMPAIGNS ===
@@ -218,21 +245,43 @@ export async function registerRoutes(
     }
   });
 
+  app.delete("/api/campaigns/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      stopCampaign(id);
+      await storage.deleteCampaignLogs(id);
+      await storage.deleteCampaign(id);
+      res.status(204).send();
+    } catch (err: any) {
+      res.status(500).json({ message: "Falha ao excluir campanha" });
+    }
+  });
+
   app.post(api.campaigns.action.path, async (req, res) => {
     const id = parseInt(req.params.id);
-    const action = req.params.action; // start, pause, cancel
+    const action = req.params.action;
     
-    // Simple state machine logic
-    let status = 'draft';
-    if (action === 'start') status = 'running';
-    if (action === 'pause') status = 'paused';
-    if (action === 'cancel') status = 'failed'; // or completed?
+    if (action === 'start') {
+      const campaign = await storage.updateCampaign(id, { status: 'running' });
+      startCampaignWorker(id).catch(err => {
+        console.error(`Campaign ${id} worker error:`, err);
+      });
+      return res.json(campaign);
+    }
     
-    const campaign = await storage.updateCampaign(id, { status });
+    if (action === 'pause') {
+      stopCampaign(id);
+      const campaign = await storage.updateCampaign(id, { status: 'paused' });
+      return res.json(campaign);
+    }
     
-    // TODO: Trigger background worker if 'start'
+    if (action === 'cancel') {
+      stopCampaign(id);
+      const campaign = await storage.updateCampaign(id, { status: 'failed' });
+      return res.json(campaign);
+    }
     
-    res.json(campaign);
+    res.status(400).json({ message: "Ação inválida" });
   });
 
   // === DASHBOARD ===

@@ -1,6 +1,6 @@
 import { useDashboardStats } from "@/hooks/use-dashboard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Users, Mail, Send, Activity, TrendingUp } from "lucide-react";
+import { Users, Mail, Send, Activity } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis, CartesianGrid } from "recharts";
 import { motion } from "framer-motion";
@@ -21,11 +21,7 @@ function StatCard({ title, value, icon: Icon, color, delay }: any) {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="text-2xl font-bold font-display">{value}</div>
-          <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
-            <TrendingUp className="w-3 h-3 text-emerald-500" />
-            <span className="text-emerald-500 font-medium">+12%</span> desde o mês passado
-          </p>
+          <div className="text-2xl font-bold font-display" data-testid={`stat-value-${title.toLowerCase().replace(/\s+/g, '-')}`}>{value}</div>
         </CardContent>
       </Card>
     </motion.div>
@@ -98,44 +94,50 @@ export default function Dashboard() {
             <CardTitle>Desempenho de Envios</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="h-[350px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={stats.dailyStats}>
-                  <defs>
-                    <linearGradient id="colorSent" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3}/>
-                      <stop offset="95%" stopColor="#3b82f6" stopOpacity={0}/>
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#ffffff10" vertical={false} />
-                  <XAxis 
-                    dataKey="date" 
-                    stroke="#ffffff40" 
-                    tick={{fill: '#ffffff60', fontSize: 12}} 
-                    tickLine={false}
-                    axisLine={false}
-                  />
-                  <YAxis 
-                    stroke="#ffffff40" 
-                    tick={{fill: '#ffffff60', fontSize: 12}} 
-                    tickLine={false}
-                    axisLine={false}
-                  />
-                  <Tooltip 
-                    contentStyle={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '8px' }}
-                    itemStyle={{ color: '#fff' }}
-                  />
-                  <Area 
-                    type="monotone" 
-                    dataKey="sent" 
-                    stroke="#3b82f6" 
-                    strokeWidth={3}
-                    fillOpacity={1} 
-                    fill="url(#colorSent)" 
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
+            {stats.dailyStats.length === 0 ? (
+              <div className="h-[350px] flex items-center justify-center text-muted-foreground" data-testid="text-no-send-data">
+                Nenhum dado de envio ainda. Inicie uma campanha para ver o desempenho aqui.
+              </div>
+            ) : (
+              <div className="h-[350px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={stats.dailyStats}>
+                    <defs>
+                      <linearGradient id="colorSent" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3}/>
+                        <stop offset="95%" stopColor="#3b82f6" stopOpacity={0}/>
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#ffffff10" vertical={false} />
+                    <XAxis 
+                      dataKey="date" 
+                      stroke="#ffffff40" 
+                      tick={{fill: '#ffffff60', fontSize: 12}} 
+                      tickLine={false}
+                      axisLine={false}
+                    />
+                    <YAxis 
+                      stroke="#ffffff40" 
+                      tick={{fill: '#ffffff60', fontSize: 12}} 
+                      tickLine={false}
+                      axisLine={false}
+                    />
+                    <Tooltip 
+                      contentStyle={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '8px' }}
+                      itemStyle={{ color: '#fff' }}
+                    />
+                    <Area 
+                      type="monotone" 
+                      dataKey="sent" 
+                      stroke="#3b82f6" 
+                      strokeWidth={3}
+                      fillOpacity={1} 
+                      fill="url(#colorSent)" 
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            )}
           </CardContent>
         </Card>
       </motion.div>

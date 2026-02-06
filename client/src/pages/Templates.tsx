@@ -116,6 +116,7 @@ export default function Templates() {
     if (confirm("Excluir este modelo?")) {
       deleteTemplate.mutate(id, {
         onSuccess: () => toast({ title: "Modelo excluído" }),
+        onError: (err) => toast({ variant: "destructive", title: "Erro ao excluir", description: err.message }),
       });
     }
   };

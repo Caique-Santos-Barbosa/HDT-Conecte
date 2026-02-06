@@ -12,6 +12,7 @@ import { Loader2, CheckCircle2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
+import { Switch } from "@/components/ui/switch";
 
 export default function Config() {
   const { data: config, isLoading } = useConfig();
@@ -26,6 +27,9 @@ export default function Config() {
       method: "graph",
       senderName: "",
       senderEmail: "",
+      smtpHost: "",
+      smtpPort: 587,
+      smtpSecure: true,
       smtpPassword: "",
       graphTenantId: "",
       graphClientId: "",
@@ -39,6 +43,9 @@ export default function Config() {
         method: config.method as "smtp" | "graph",
         senderName: config.senderName,
         senderEmail: config.senderEmail,
+        smtpHost: config.smtpHost || "",
+        smtpPort: config.smtpPort || 587,
+        smtpSecure: config.smtpSecure ?? true,
         smtpPassword: config.smtpPassword || "",
         graphTenantId: config.graphTenantId || "",
         graphClientId: config.graphClientId || "",
@@ -73,7 +80,13 @@ export default function Config() {
       return;
     }
     testConnection.mutate({ email }, {
-      onSuccess: () => toast({ title: "Sucesso", description: "Email de teste enviado com sucesso!" }),
+      onSuccess: (data) => {
+        if (data.success) {
+          toast({ title: "Sucesso", description: data.message });
+        } else {
+          toast({ variant: "destructive", title: "Falha", description: data.message });
+        }
+      },
       onError: (err) => toast({ variant: "destructive", title: "Falha", description: err.message }),
     });
   };
@@ -144,22 +157,22 @@ export default function Config() {
                         defaultValue={field.value}
                         className="flex flex-col space-y-1"
                       >
-                        <FormItem className="flex items-center space-x-3 space-y-0 rounded-xl border border-border p-4 hover:bg-muted/50 transition-colors">
+                        <FormItem className="flex items-center space-x-3 space-y-0 rounded-xl border border-border p-4">
                           <FormControl>
-                            <RadioGroupItem value="graph" />
-                          </FormControl>
-                          <FormLabel className="font-normal cursor-pointer flex-1">
-                            <span className="font-semibold block mb-1">Microsoft Graph API (Recomendado)</span>
-                            <span className="text-muted-foreground text-xs">Melhor para contas Office 365. Maior entregabilidade.</span>
-                          </FormLabel>
-                        </FormItem>
-                        <FormItem className="flex items-center space-x-3 space-y-0 rounded-xl border border-border p-4 hover:bg-muted/50 transition-colors">
-                          <FormControl>
-                            <RadioGroupItem value="smtp" />
+                            <RadioGroupItem value="smtp" data-testid="radio-smtp" />
                           </FormControl>
                           <FormLabel className="font-normal cursor-pointer flex-1">
                             <span className="font-semibold block mb-1">SMTP Relay</span>
-                            <span className="text-muted-foreground text-xs">Protocolo padrão de email. Funciona com qualquer provedor.</span>
+                            <span className="text-muted-foreground text-xs">Protocolo padrão de email. Funciona com qualquer provedor (Gmail, Outlook, etc).</span>
+                          </FormLabel>
+                        </FormItem>
+                        <FormItem className="flex items-center space-x-3 space-y-0 rounded-xl border border-border p-4">
+                          <FormControl>
+                            <RadioGroupItem value="graph" data-testid="radio-graph" />
+                          </FormControl>
+                          <FormLabel className="font-normal cursor-pointer flex-1">
+                            <span className="font-semibold block mb-1">Microsoft Graph API</span>
+                            <span className="text-muted-foreground text-xs">Para contas Office 365. Maior entregabilidade via OAuth.</span>
                           </FormLabel>
                         </FormItem>
                       </RadioGroup>
@@ -175,7 +188,76 @@ export default function Config() {
                 key={method}
                 transition={{ duration: 0.3 }}
               >
-                {method === "graph" ? (
+                {method === "smtp" ? (
+                  <div className="space-y-4 pt-4 border-t border-border/40">
+                    <div className="grid gap-4 md:grid-cols-2">
+                      <FormField
+                        control={form.control}
+                        name="smtpHost"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Servidor SMTP</FormLabel>
+                            <FormControl><Input placeholder="smtp.gmail.com" {...field} value={field.value || ''} data-testid="input-smtp-host" /></FormControl>
+                            <FormDescription>Ex: smtp.gmail.com, smtp.office365.com</FormDescription>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name="smtpPort"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Porta</FormLabel>
+                            <FormControl>
+                              <Input 
+                                type="number" 
+                                placeholder="587" 
+                                {...field} 
+                                value={field.value || 587}
+                                onChange={e => field.onChange(parseInt(e.target.value) || 587)}
+                                data-testid="input-smtp-port" 
+                              />
+                            </FormControl>
+                            <FormDescription>587 (TLS) ou 465 (SSL)</FormDescription>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+                    <FormField
+                      control={form.control}
+                      name="smtpSecure"
+                      render={({ field }) => (
+                        <FormItem className="flex items-center justify-between rounded-xl border border-border p-4">
+                          <div className="space-y-0.5">
+                            <FormLabel>Conexão Segura (SSL/TLS)</FormLabel>
+                            <FormDescription>Ative para portas 465. Desative para porta 587 com STARTTLS.</FormDescription>
+                          </div>
+                          <FormControl>
+                            <Switch 
+                              checked={field.value ?? true} 
+                              onCheckedChange={field.onChange}
+                              data-testid="switch-smtp-secure"
+                            />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="smtpPassword"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Senha / Senha de Aplicativo</FormLabel>
+                          <FormControl><Input type="password" {...field} value={field.value || ''} data-testid="input-smtp-password" /></FormControl>
+                          <FormDescription>Use senhas de aplicativo se estiver usando Gmail ou Outlook.</FormDescription>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                ) : (
                   <div className="space-y-4 pt-4 border-t border-border/40">
                     <FormField
                       control={form.control}
@@ -211,28 +293,13 @@ export default function Config() {
                       )}
                     />
                   </div>
-                ) : (
-                  <div className="space-y-4 pt-4 border-t border-border/40">
-                    <FormField
-                      control={form.control}
-                      name="smtpPassword"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Senha SMTP</FormLabel>
-                          <FormControl><Input type="password" {...field} value={field.value || ''} data-testid="input-smtp-password" /></FormControl>
-                          <FormDescription>Use senhas de aplicativo se estiver usando Gmail/Outlook.</FormDescription>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </div>
                 )}
               </motion.div>
             </CardContent>
           </Card>
 
           <div className="flex items-center gap-4">
-            <Button type="submit" disabled={updateConfig.isPending} className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-primary/20" data-testid="button-save-config">
+            <Button type="submit" disabled={updateConfig.isPending} data-testid="button-save-config">
               {updateConfig.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Salvar Configuração
             </Button>

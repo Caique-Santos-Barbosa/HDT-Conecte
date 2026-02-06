@@ -50,7 +50,10 @@ export function useDeleteTemplate() {
         method: api.templates.delete.method,
         credentials: "include",
       });
-      if (!res.ok) throw new Error("Failed to delete template");
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.message || "Falha ao excluir modelo");
+      }
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.templates.list.path] }),
   });

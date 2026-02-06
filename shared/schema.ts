@@ -13,6 +13,9 @@ export const configs = pgTable("configs", {
   senderEmail: text("sender_email").notNull(),
   senderName: text("sender_name").notNull(),
   // SMTP fields
+  smtpHost: text("smtp_host"),
+  smtpPort: integer("smtp_port"),
+  smtpSecure: boolean("smtp_secure").default(true),
   smtpPassword: text("smtp_password"),
   // Graph API fields
   graphTenantId: text("graph_tenant_id"),

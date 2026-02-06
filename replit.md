@@ -1,23 +1,29 @@
 # Mail Marketing - Automação de Marketing por Email
 
 ## Overview
-Sistema de automação de marketing por email com interface em Português do Brasil (PT-BR). Permite gerenciar contatos, modelos de email HTML, campanhas de envio em massa com controle de lotes, e configuração de provedores de email (SMTP e Microsoft Graph API).
+Sistema de automação de marketing por email com interface em Português do Brasil (PT-BR). Permite gerenciar contatos, modelos de email HTML, campanhas de envio em massa com controle de lotes, e configuração de provedores de email (SMTP e Microsoft Graph API). Envio real via nodemailer.
 
 ## Recent Changes
+- 2026-02-06: Envio SMTP real com nodemailer (SMTP relay + Microsoft Graph API OAuth)
+- 2026-02-06: Gestão completa de contatos: edição inline, gerenciamento de tags (criar/remover), filtros por tag
+- 2026-02-06: Exclusão de campanhas com deleção em cascata dos logs associados
+- 2026-02-06: Exclusão de templates com verificação FK - previne exclusão se template está em uso
+- 2026-02-06: Dashboard mostrando apenas dados reais (daily stats via SQL GROUP BY, sem mockups)
+- 2026-02-06: Configuração SMTP completa: host, porta, secure toggle, senha
+- 2026-02-06: Campaign worker para envio em lotes com controle de status
 - 2026-02-06: Tradução completa da interface para PT-BR
-- 2026-02-06: Adição de funcionalidade de edição de campanhas (botão Editar em campanhas com status "rascunho")
-- 2026-02-06: Hook `useUpdateCampaign` criado para suportar edição de campanhas
-- 2026-02-06: Adição de data-testid em elementos interativos
 
 ## User Preferences
 - Interface em Português do Brasil (PT-BR)
 - Dark theme como padrão
+- Funcionalidade SMTP real (não mockup)
+- Dados reais no dashboard (sem dados fictícios)
 
 ## Project Architecture
 
 ### Stack
 - **Frontend**: React + Vite + TypeScript + TanStack Query + Wouter (routing) + Tailwind CSS + shadcn/ui
-- **Backend**: Express.js + TypeScript
+- **Backend**: Express.js + TypeScript + nodemailer (SMTP)
 - **Database**: PostgreSQL (Neon) via Drizzle ORM
 - **Shared**: Zod schemas + Drizzle schemas in `shared/schema.ts`, API route definitions in `shared/routes.ts`
 
@@ -31,17 +37,20 @@ client/src/
 server/
   routes.ts      - Express API routes
   storage.ts     - Database storage interface (IStorage + DatabaseStorage)
+  email.ts       - Email transporter management (SMTP + Graph API)
+  campaign-worker.ts - Campaign batch sending worker
 shared/
   schema.ts      - Drizzle schemas + Zod insert schemas + types
   routes.ts      - API route definitions with Zod validation
 ```
 
 ### Key Features
-1. **Painel (Dashboard)**: Visão geral com estatísticas e gráfico de desempenho
-2. **Contatos (Leads)**: CRUD, importação CSV/XLSX/JSON, busca, tags
-3. **Modelos de Email (Templates)**: CRUD, upload HTML, pré-visualização
-4. **Campanhas**: Criar, editar (rascunho), iniciar, pausar, detalhes com logs de envio
-5. **Configurações**: SMTP ou Microsoft Graph API, teste de conexão
+1. **Painel (Dashboard)**: Visão geral com estatísticas reais e gráfico de desempenho
+2. **Contatos (Leads)**: CRUD, edição com dialog, tags (criar/remover), filtros por tag, importação CSV/XLSX/JSON, busca
+3. **Modelos de Email (Templates)**: CRUD, upload HTML, pré-visualização, proteção FK na exclusão
+4. **Campanhas**: Criar, editar (rascunho), iniciar, pausar, excluir (cascata), detalhes com logs
+5. **Configurações**: SMTP (host, porta, secure, senha) ou Microsoft Graph API (tenant, client, secret), teste de conexão
+6. **Envio Real**: nodemailer com worker para envio em lotes, controle de intervalo
 
 ### API Endpoints
 - `GET/POST /api/config` - Configuração do provedor de email
@@ -52,9 +61,10 @@ shared/
 - `POST /api/leads/bulk` - Ações em massa
 - `POST /api/leads/import` - Importar arquivo
 - `GET/POST /api/templates` - Listar/criar modelos
-- `GET/DELETE /api/templates/:id` - Buscar/excluir modelo
+- `GET/DELETE /api/templates/:id` - Buscar/excluir modelo (com verificação FK)
 - `GET/POST /api/campaigns` - Listar/criar campanhas
 - `GET /api/campaigns/:id` - Detalhes com logs
 - `PUT /api/campaigns/:id` - Editar campanha
+- `DELETE /api/campaigns/:id` - Excluir campanha (cascata)
 - `POST /api/campaigns/:id/:action` - Ações (start/pause/cancel)
-- `GET /api/dashboard/stats` - Estatísticas do painel
+- `GET /api/dashboard/stats` - Estatísticas reais do painel

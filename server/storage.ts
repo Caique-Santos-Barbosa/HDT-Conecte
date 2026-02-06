@@ -11,11 +11,9 @@ import {
 import { eq, desc, sql, inArray } from "drizzle-orm";
 
 export interface IStorage {
-  // Config
   getConfig(): Promise<Config | undefined>;
   updateConfig(config: InsertConfig): Promise<Config>;
   
-  // Leads
   getLeads(filters?: { search?: string; tag?: string; status?: string }): Promise<Lead[]>;
   getLead(id: number): Promise<Lead | undefined>;
   createLead(lead: InsertLead): Promise<Lead>;
@@ -23,26 +21,25 @@ export interface IStorage {
   deleteLead(id: number): Promise<void>;
   bulkAction(ids: number[], action: 'delete' | 'tag' | 'status', value?: string): Promise<number>;
   
-  // Templates
   getTemplates(): Promise<Template[]>;
   getTemplate(id: number): Promise<Template | undefined>;
   createTemplate(template: InsertTemplate): Promise<Template>;
   deleteTemplate(id: number): Promise<void>;
+  getTemplateUsage(id: number): Promise<number>;
   
-  // Campaigns
   getCampaigns(): Promise<Campaign[]>;
   getCampaign(id: number): Promise<Campaign | undefined>;
   createCampaign(campaign: InsertCampaign): Promise<Campaign>;
   updateCampaign(id: number, updates: Partial<InsertCampaign>): Promise<Campaign>;
+  deleteCampaign(id: number): Promise<void>;
+  deleteCampaignLogs(campaignId: number): Promise<void>;
   getCampaignLogs(campaignId: number): Promise<CampaignLog[]>;
   addCampaignLog(log: Omit<CampaignLog, "id">): Promise<void>;
   
-  // Dashboard
   getStats(): Promise<any>;
 }
 
 export class DatabaseStorage implements IStorage {
-  // === CONFIG ===
   async getConfig(): Promise<Config | undefined> {
     const [config] = await db.select().from(configs).limit(1);
     return config;
@@ -62,7 +59,6 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
-  // === LEADS ===
   async getLeads(filters?: { search?: string; tag?: string; status?: string }): Promise<Lead[]> {
     let query = db.select().from(leads);
     const conditions = [];
@@ -76,7 +72,6 @@ export class DatabaseStorage implements IStorage {
     }
     
     if (filters?.tag) {
-       // Check if tag is in the array
        conditions.push(sql`${filters.tag} = ANY(${leads.tags})`);
     }
     
@@ -102,7 +97,7 @@ export class DatabaseStorage implements IStorage {
       .values(insertLead)
       .onConflictDoUpdate({
         target: leads.email,
-        set: insertLead, // Update if exists
+        set: insertLead,
       })
       .returning();
     return lead;
@@ -137,13 +132,9 @@ export class DatabaseStorage implements IStorage {
     }
     
     if (action === 'tag' && value) {
-      // Append tag to array using array_append, distinct to avoid dupes
-      // Note: This is a bit complex in raw sql, simplier to read-update-write but slow for bulk.
-      // We'll do a raw query for efficiency.
-      // Drizzle specific:
       await db.execute(
         sql`UPDATE leads SET tags = array_append(tags, ${value}) 
-            WHERE id IN ${ids} AND NOT (${value} = ANY(tags))`
+            WHERE id = ANY(${ids}) AND (tags IS NULL OR NOT (${value} = ANY(tags)))`
       );
       return ids.length;
     }
@@ -151,7 +142,6 @@ export class DatabaseStorage implements IStorage {
     return 0;
   }
 
-  // === TEMPLATES ===
   async getTemplates(): Promise<Template[]> {
     return await db.select().from(templates).orderBy(desc(templates.createdAt));
   }
@@ -170,7 +160,13 @@ export class DatabaseStorage implements IStorage {
     await db.delete(templates).where(eq(templates.id, id));
   }
 
-  // === CAMPAIGNS ===
+  async getTemplateUsage(id: number): Promise<number> {
+    const [result] = await db.select({ count: sql<number>`count(*)` })
+      .from(campaigns)
+      .where(eq(campaigns.templateId, id));
+    return Number(result.count);
+  }
+
   async getCampaigns(): Promise<Campaign[]> {
     return await db.select().from(campaigns).orderBy(desc(campaigns.createdAt));
   }
@@ -192,6 +188,14 @@ export class DatabaseStorage implements IStorage {
       .returning();
     return updated;
   }
+
+  async deleteCampaign(id: number): Promise<void> {
+    await db.delete(campaigns).where(eq(campaigns.id, id));
+  }
+
+  async deleteCampaignLogs(campaignId: number): Promise<void> {
+    await db.delete(campaignLogs).where(eq(campaignLogs.campaignId, campaignId));
+  }
   
   async getCampaignLogs(campaignId: number): Promise<CampaignLog[]> {
     return await db.select()
@@ -203,7 +207,6 @@ export class DatabaseStorage implements IStorage {
   async addCampaignLog(log: Omit<CampaignLog, "id">): Promise<void> {
     await db.insert(campaignLogs).values(log);
     
-    // Update aggregate stats on campaign
     if (log.status === 'sent') {
       await db.execute(sql`UPDATE campaigns SET sent_count = sent_count + 1 WHERE id = ${log.campaignId}`);
     } else if (log.status === 'failed') {
@@ -215,16 +218,28 @@ export class DatabaseStorage implements IStorage {
     const [leadStats] = await db.select({ count: sql<number>`count(*)` }).from(leads);
     const [templateStats] = await db.select({ count: sql<number>`count(*)` }).from(templates);
     const [campaignStats] = await db.select({ count: sql<number>`count(*)` }).from(campaigns).where(eq(campaigns.status, 'running'));
-    
-    // Total sent (sum of all campaigns sent_count)
     const [sentStats] = await db.select({ total: sql<number>`sum(sent_count)` }).from(campaigns);
+
+    const dailyStatsResult = await db.execute(
+      sql`SELECT DATE(sent_at) as date, COUNT(*) as sent 
+          FROM campaign_logs 
+          WHERE status = 'sent' AND sent_at IS NOT NULL 
+          GROUP BY DATE(sent_at) 
+          ORDER BY DATE(sent_at) DESC 
+          LIMIT 30`
+    );
+
+    const dailyStats = (dailyStatsResult.rows || []).map((row: any) => ({
+      date: row.date ? new Date(row.date).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '',
+      sent: Number(row.sent),
+    })).reverse();
 
     return {
       totalLeads: Number(leadStats.count),
       totalTemplates: Number(templateStats.count),
       activeCampaigns: Number(campaignStats.count),
       totalSent: Number(sentStats.total || 0),
-      dailyStats: [], // Implement if needed with group by date
+      dailyStats,
     };
   }
 }

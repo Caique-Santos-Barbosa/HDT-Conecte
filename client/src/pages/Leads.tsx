@@ -1,4 +1,4 @@
-import { useLeads, useCreateLead, useDeleteLead, useImportLeads } from "@/hooks/use-leads";
+import { useLeads, useCreateLead, useUpdateLead, useDeleteLead, useImportLeads } from "@/hooks/use-leads";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
@@ -7,10 +7,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Plus, Upload, Trash2, Search, Filter } from "lucide-react";
+import { Loader2, Plus, Upload, Trash2, Search, Filter, Pencil, X, Tag } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { insertLeadSchema } from "@shared/schema";
+import { insertLeadSchema, type Lead } from "@shared/schema";
 import { z } from "zod";
 
 function ImportDialog() {
@@ -68,44 +68,52 @@ function ImportDialog() {
   );
 }
 
-function CreateLeadDialog() {
-  const [open, setOpen] = useState(false);
+function LeadDialog({ editLead, open, onOpenChange }: { editLead?: Lead | null; open: boolean; onOpenChange: (open: boolean) => void }) {
   const createLead = useCreateLead();
+  const updateLead = useUpdateLead();
   const { toast } = useToast();
+  const isEditing = !!editLead;
 
   const form = useForm<z.infer<typeof insertLeadSchema>>({
     resolver: zodResolver(insertLeadSchema),
     defaultValues: {
-      name: "",
-      email: "",
-      company: "",
-      phone: "",
-      tags: [],
-      status: "active",
+      name: editLead?.name || "",
+      email: editLead?.email || "",
+      company: editLead?.company || "",
+      phone: editLead?.phone || "",
+      tags: editLead?.tags || [],
+      status: editLead?.status || "active",
     },
   });
 
   const onSubmit = (data: z.infer<typeof insertLeadSchema>) => {
-    createLead.mutate(data, {
-      onSuccess: () => {
-        setOpen(false);
-        form.reset();
-        toast({ title: "Contato criado", description: "Novo contato adicionado com sucesso." });
-      },
-      onError: (err) => toast({ variant: "destructive", title: "Erro", description: err.message }),
-    });
+    if (isEditing) {
+      updateLead.mutate({ id: editLead.id, ...data }, {
+        onSuccess: () => {
+          onOpenChange(false);
+          toast({ title: "Contato atualizado" });
+        },
+        onError: (err) => toast({ variant: "destructive", title: "Erro", description: err.message }),
+      });
+    } else {
+      createLead.mutate(data, {
+        onSuccess: () => {
+          onOpenChange(false);
+          form.reset();
+          toast({ title: "Contato criado", description: "Novo contato adicionado com sucesso." });
+        },
+        onError: (err) => toast({ variant: "destructive", title: "Erro", description: err.message }),
+      });
+    }
   };
 
+  const isPending = createLead.isPending || updateLead.isPending;
+
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button className="gap-2 bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-primary/20" data-testid="button-add-lead">
-          <Plus className="w-4 h-4" /> Novo Contato
-        </Button>
-      </DialogTrigger>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Adicionar Contato</DialogTitle>
+          <DialogTitle>{isEditing ? "Editar Contato" : "Adicionar Contato"}</DialogTitle>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -142,9 +150,41 @@ function CreateLeadDialog() {
                 </FormItem>
               )}
             />
-            <Button type="submit" className="w-full" disabled={createLead.isPending} data-testid="button-save-lead">
-              {createLead.isPending && <Loader2 className="mr-2 w-4 h-4 animate-spin" />}
-              Salvar Contato
+            <FormField
+              control={form.control}
+              name="phone"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Telefone</FormLabel>
+                  <FormControl><Input {...field} value={field.value || ''} data-testid="input-lead-phone" /></FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="status"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Status</FormLabel>
+                  <FormControl>
+                    <select 
+                      className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                      {...field}
+                      data-testid="select-lead-status"
+                    >
+                      <option value="active">Ativo</option>
+                      <option value="inactive">Inativo</option>
+                    </select>
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <TagsField form={form} />
+            <Button type="submit" className="w-full" disabled={isPending} data-testid="button-save-lead">
+              {isPending && <Loader2 className="mr-2 w-4 h-4 animate-spin" />}
+              {isEditing ? "Salvar Alterações" : "Salvar Contato"}
             </Button>
           </form>
         </Form>
@@ -153,11 +193,61 @@ function CreateLeadDialog() {
   );
 }
 
+function TagsField({ form }: { form: any }) {
+  const [newTag, setNewTag] = useState("");
+  const tags: string[] = form.watch("tags") || [];
+
+  const addTag = () => {
+    const tag = newTag.trim();
+    if (tag && !tags.includes(tag)) {
+      form.setValue("tags", [...tags, tag]);
+    }
+    setNewTag("");
+  };
+
+  const removeTag = (tagToRemove: string) => {
+    form.setValue("tags", tags.filter(t => t !== tagToRemove));
+  };
+
+  return (
+    <div className="space-y-2">
+      <label className="text-sm font-medium">Tags</label>
+      <div className="flex gap-2">
+        <Input 
+          value={newTag} 
+          onChange={e => setNewTag(e.target.value)} 
+          placeholder="Adicionar tag..." 
+          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addTag(); } }}
+          data-testid="input-lead-tag"
+        />
+        <Button type="button" variant="outline" size="icon" onClick={addTag} data-testid="button-add-tag">
+          <Tag className="w-4 h-4" />
+        </Button>
+      </div>
+      {tags.length > 0 && (
+        <div className="flex gap-1 flex-wrap">
+          {tags.map(tag => (
+            <Badge key={tag} variant="secondary" className="gap-1">
+              {tag}
+              <button type="button" onClick={() => removeTag(tag)} className="ml-1" data-testid={`button-remove-tag-${tag}`}>
+                <X className="w-3 h-3" />
+              </button>
+            </Badge>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function Leads() {
   const [search, setSearch] = useState("");
-  const { data: leads, isLoading } = useLeads({ search });
+  const [filterTag, setFilterTag] = useState("");
+  const { data: leads, isLoading } = useLeads({ search, tag: filterTag || undefined });
   const deleteLead = useDeleteLead();
   const { toast } = useToast();
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingLead, setEditingLead] = useState<Lead | null>(null);
 
   const handleDelete = (id: number) => {
     if (confirm("Tem certeza que deseja excluir este contato?")) {
@@ -168,6 +258,18 @@ export default function Leads() {
     }
   };
 
+  const handleEdit = (lead: Lead) => {
+    setEditingLead(lead);
+    setDialogOpen(true);
+  };
+
+  const handleNew = () => {
+    setEditingLead(null);
+    setDialogOpen(true);
+  };
+
+  const allTags = Array.from(new Set(leads?.flatMap(l => l.tags || []) || []));
+
   return (
     <div className="space-y-8">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -177,9 +279,13 @@ export default function Leads() {
         </div>
         <div className="flex items-center gap-2">
           <ImportDialog />
-          <CreateLeadDialog />
+          <Button className="gap-2" onClick={handleNew} data-testid="button-add-lead">
+            <Plus className="w-4 h-4" /> Novo Contato
+          </Button>
         </div>
       </div>
+
+      <LeadDialog editLead={editingLead} open={dialogOpen} onOpenChange={(open) => { setDialogOpen(open); if (!open) setEditingLead(null); }} />
 
       <div className="flex items-center gap-4 bg-card/50 p-4 rounded-xl border border-border/40 backdrop-blur-sm">
         <div className="relative flex-1">
@@ -192,9 +298,29 @@ export default function Leads() {
             data-testid="input-search-leads"
           />
         </div>
-        <Button variant="outline" size="icon" data-testid="button-filter-leads">
-          <Filter className="w-4 h-4" />
-        </Button>
+        {allTags.length > 0 && (
+          <div className="flex gap-1 flex-wrap">
+            <Badge 
+              variant={!filterTag ? "default" : "outline"} 
+              className="cursor-pointer"
+              onClick={() => setFilterTag("")}
+              data-testid="button-filter-all"
+            >
+              Todos
+            </Badge>
+            {allTags.map(tag => (
+              <Badge 
+                key={tag} 
+                variant={filterTag === tag ? "default" : "outline"} 
+                className="cursor-pointer"
+                onClick={() => setFilterTag(filterTag === tag ? "" : tag)}
+                data-testid={`button-filter-tag-${tag}`}
+              >
+                {tag}
+              </Badge>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="rounded-xl border border-border/40 overflow-hidden bg-card/50 backdrop-blur-sm">
@@ -231,25 +357,35 @@ export default function Leads() {
                   <TableCell>
                     <div className="flex gap-1 flex-wrap">
                       {lead.tags?.map((tag) => (
-                        <Badge key={tag} variant="secondary" className="text-xs bg-blue-500/10 text-blue-400 border-blue-500/20">{tag}</Badge>
+                        <Badge key={tag} variant="secondary" className="text-xs">{tag}</Badge>
                       ))}
                     </div>
                   </TableCell>
                   <TableCell>
-                    <Badge variant={lead.status === "active" ? "default" : "secondary"} className={lead.status === "active" ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20 hover:bg-emerald-500/20" : ""}>
+                    <Badge variant={lead.status === "active" ? "default" : "secondary"}>
                       {lead.status === "active" ? "Ativo" : "Inativo"}
                     </Badge>
                   </TableCell>
                   <TableCell className="text-right">
-                    <Button 
-                      variant="ghost" 
-                      size="icon" 
-                      className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                      onClick={() => handleDelete(lead.id)}
-                      data-testid={`button-delete-lead-${lead.id}`}
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </Button>
+                    <div className="flex items-center justify-end gap-1">
+                      <Button 
+                        variant="ghost" 
+                        size="icon" 
+                        onClick={() => handleEdit(lead)}
+                        data-testid={`button-edit-lead-${lead.id}`}
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </Button>
+                      <Button 
+                        variant="ghost" 
+                        size="icon" 
+                        className="text-muted-foreground hover:text-destructive"
+                        onClick={() => handleDelete(lead.id)}
+                        data-testid={`button-delete-lead-${lead.id}`}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))

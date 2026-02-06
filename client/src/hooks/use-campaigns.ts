@@ -68,6 +68,23 @@ export function useUpdateCampaign() {
   });
 }
 
+export function useDeleteCampaign() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const res = await fetch(`/api/campaigns/${id}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.message || "Falha ao excluir campanha");
+      }
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.campaigns.list.path] }),
+  });
+}
+
 export function useCampaignAction() {
   const queryClient = useQueryClient();
   return useMutation({
