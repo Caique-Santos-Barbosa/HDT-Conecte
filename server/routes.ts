@@ -207,6 +207,17 @@ export async function registerRoutes(
     res.json({ campaign, logs });
   });
 
+  app.put(api.campaigns.update.path, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const input = api.campaigns.update.input.parse(req.body);
+      const campaign = await storage.updateCampaign(id, input);
+      res.json(campaign);
+    } catch (err) {
+      res.status(400).json({ message: "Invalid campaign update" });
+    }
+  });
+
   app.post(api.campaigns.action.path, async (req, res) => {
     const id = parseInt(req.params.id);
     const action = req.params.action; // start, pause, cancel

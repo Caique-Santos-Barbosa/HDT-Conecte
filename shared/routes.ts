@@ -178,6 +178,16 @@ export const api = {
         404: errorSchemas.notFound,
       }
     },
+    update: {
+      method: 'PUT' as const,
+      path: '/api/campaigns/:id',
+      input: insertCampaignSchema.partial(),
+      responses: {
+        200: z.custom<typeof campaigns.$inferSelect>(),
+        400: errorSchemas.validation,
+        404: errorSchemas.notFound,
+      }
+    },
     action: {
       method: 'POST' as const,
       path: '/api/campaigns/:id/:action', // action: start, pause, cancel
