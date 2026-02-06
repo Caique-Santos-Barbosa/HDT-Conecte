@@ -195,11 +195,18 @@ export async function registerRoutes(
   app.put(api.templates.update.path, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "ID inválido" });
+      }
       const input = api.templates.update.input.parse(req.body);
       const template = await storage.updateTemplate(id, input);
+      if (!template) {
+        return res.status(404).json({ message: "Modelo não encontrado" });
+      }
       res.json(template);
-    } catch (err) {
-      res.status(400).json({ message: "Dados inválidos para atualização do modelo" });
+    } catch (err: any) {
+      console.error("Template update error:", err);
+      res.status(400).json({ message: err.message || "Dados inválidos para atualização do modelo" });
     }
   });
 

@@ -52,8 +52,13 @@ export function useUpdateTemplate() {
         body: JSON.stringify(data),
         credentials: "include",
       });
-      if (!res.ok) throw new Error("Falha ao atualizar modelo");
-      return api.templates.update.responses[200].parse(await res.json());
+      const contentType = res.headers.get("content-type") || "";
+      if (!contentType.includes("application/json")) {
+        throw new Error("Erro no servidor ao atualizar modelo. Tente novamente.");
+      }
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.message || "Falha ao atualizar modelo");
+      return api.templates.update.responses[200].parse(json);
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.templates.list.path] }),
   });
