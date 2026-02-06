@@ -205,12 +205,35 @@ export class DatabaseStorage implements IStorage {
   async bulkUpsertLeads(leadsData: InsertLead[], onProgress?: (processed: number, imported: number, duplicates: number) => void): Promise<{ imported: number; duplicates: number }> {
     if (leadsData.length === 0) return { imported: 0, duplicates: 0 };
 
+    const seen = new Map<string, InsertLead>();
+    for (const lead of leadsData) {
+      const key = lead.email.toLowerCase().trim();
+      const existing = seen.get(key);
+      if (existing) {
+        seen.set(key, {
+          ...existing,
+          name: lead.name || existing.name,
+          company: lead.company || existing.company,
+          phone: lead.phone || existing.phone,
+          city: lead.city || existing.city,
+          state: lead.state || existing.state,
+          document: lead.document || existing.document,
+          tags: [...new Set([...(existing.tags || []), ...(lead.tags || [])])],
+        });
+      } else {
+        seen.set(key, lead);
+      }
+    }
+    const dedupedLeads = Array.from(seen.values());
+    const originalCount = leadsData.length;
+    const fileduplicates = originalCount - dedupedLeads.length;
+
     const BATCH_SIZE = 500;
     let totalImported = 0;
     let totalDuplicates = 0;
 
-    for (let i = 0; i < leadsData.length; i += BATCH_SIZE) {
-      const batch = leadsData.slice(i, i + BATCH_SIZE);
+    for (let i = 0; i < dedupedLeads.length; i += BATCH_SIZE) {
+      const batch = dedupedLeads.slice(i, i + BATCH_SIZE);
 
       const emails = batch.map(l => l.email.toLowerCase().trim());
       const existingCount = await db.select({ count: sql<number>`count(*)` })
@@ -242,11 +265,11 @@ export class DatabaseStorage implements IStorage {
       totalImported += batch.length - dupsInBatch;
 
       if (onProgress) {
-        onProgress(Math.min(i + batch.length, leadsData.length), totalImported, totalDuplicates);
+        onProgress(Math.min(i + batch.length, dedupedLeads.length), totalImported, totalDuplicates + fileduplicates);
       }
     }
 
-    return { imported: totalImported, duplicates: totalDuplicates };
+    return { imported: totalImported, duplicates: totalDuplicates + fileduplicates };
   }
 
   async getTemplates(): Promise<Template[]> {
