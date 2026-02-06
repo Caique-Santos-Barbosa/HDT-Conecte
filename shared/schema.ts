@@ -62,6 +62,7 @@ export const templates = pgTable("templates", {
   name: text("name").notNull(),
   subject: text("subject").notNull(),
   preheader: text("preheader"),
+  buttonLink: text("button_link"),
   htmlContent: text("html_content").notNull(),
   design: jsonb("design").$type<EmailDesign | null>().default(null),
   createdAt: timestamp("created_at").defaultNow(),

@@ -104,6 +104,9 @@ export async function startCampaignWorker(campaignId: number) {
       htmlContent = htmlContent.replace(/\{\{email\}\}/gi, lead.email);
       htmlContent = htmlContent.replace(/\{\{company\}\}/gi, lead.company || "");
       htmlContent = htmlContent.replace(/\{\{template_name\}\}/gi, template.name);
+      if (template.buttonLink) {
+        htmlContent = htmlContent.replace(/\{\{button_link\}\}/gi, template.buttonLink);
+      }
 
       if (template.preheader) {
         htmlContent = htmlContent.replace(/<div[^>]*style="[^"]*display:\s*none[^"]*"[^>]*>[\s\S]*?<\/div>/i, "");

@@ -163,6 +163,7 @@ const AVAILABLE_VARIABLES = [
   { key: "{{email}}", label: "Email", description: "Email do lead" },
   { key: "{{company}}", label: "Empresa", description: "Empresa do lead" },
   { key: "{{template_name}}", label: "Modelo", description: "Nome do modelo de email" },
+  { key: "{{button_link}}", label: "Link do Botão", description: "Link do botão CTA" },
 ];
 
 function VariablesReference() {
@@ -217,6 +218,7 @@ function HtmlTemplateDialog({
   const [name, setName] = useState("");
   const [subject, setSubject] = useState("");
   const [preheader, setPreheader] = useState("");
+  const [buttonLink, setButtonLink] = useState("");
   const [content, setContent] = useState("");
   const createTemplate = useCreateTemplate();
   const updateTemplate = useUpdateTemplate();
@@ -228,18 +230,30 @@ function HtmlTemplateDialog({
       setName(editTemplate.name);
       setSubject(editTemplate.subject);
       setPreheader(editTemplate.preheader || "");
+      setButtonLink(editTemplate.buttonLink || "");
       setContent(editTemplate.htmlContent);
     } else {
       setName("");
       setSubject("");
       setPreheader("");
+      setButtonLink("");
       setContent("");
     }
   }, [editTemplate, open]);
 
+  const applyButtonLink = (html: string, link: string): string => {
+    if (!link) return html;
+    const oldLink = editTemplate?.buttonLink;
+    if (oldLink) {
+      return html.split(oldLink).join(link);
+    }
+    return html;
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const payload = { name, subject, preheader: preheader || null, htmlContent: content };
+    const finalContent = applyButtonLink(content, buttonLink);
+    const payload = { name, subject, preheader: preheader || null, buttonLink: buttonLink || null, htmlContent: finalContent };
     if (isEditing) {
       updateTemplate.mutate({ id: editTemplate.id, ...payload }, {
         onSuccess: () => {
@@ -252,7 +266,7 @@ function HtmlTemplateDialog({
       createTemplate.mutate(payload, {
         onSuccess: () => {
           onOpenChange(false);
-          setName(""); setSubject(""); setPreheader(""); setContent("");
+          setName(""); setSubject(""); setPreheader(""); setButtonLink(""); setContent("");
           toast({ title: "Modelo criado" });
         },
         onError: () => toast({ variant: "destructive", title: "Falha ao criar modelo" }),
@@ -309,6 +323,11 @@ function HtmlTemplateDialog({
             <Label>Texto de Pré-visualização (Preheader)</Label>
             <p className="text-xs text-muted-foreground">Texto exibido na caixa de entrada ao lado do assunto (Gmail, Outlook, etc.)</p>
             <Input value={preheader} onChange={e => setPreheader(e.target.value)} placeholder="Ex: Confira as novidades deste mês..." data-testid="input-template-preheader" />
+          </div>
+          <div className="grid gap-2">
+            <Label>Link do Botão (CTA)</Label>
+            <p className="text-xs text-muted-foreground">URL que será usada nos botões de ação do email (ex: link de inscrição, página de destino).</p>
+            <Input value={buttonLink} onChange={e => setButtonLink(e.target.value)} placeholder="https://exemplo.com/inscricao" type="url" data-testid="input-template-button-link" />
           </div>
           <VariablesReference />
           <div className="grid gap-2">
