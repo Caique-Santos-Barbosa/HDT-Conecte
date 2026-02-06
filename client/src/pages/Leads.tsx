@@ -727,6 +727,7 @@ export default function Leads() {
             <TableRow className="hover:bg-transparent border-border/40">
               <TableHead>Nome</TableHead>
               <TableHead>Email</TableHead>
+              <TableHead>Telefone</TableHead>
               <TableHead>Empresa</TableHead>
               <TableHead>Cidade/UF</TableHead>
               <TableHead>CPF/CNPJ</TableHead>
@@ -738,13 +739,13 @@ export default function Leads() {
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={8} className="text-center h-32">
+                <TableCell colSpan={9} className="text-center h-32">
                   <Loader2 className="w-8 h-8 animate-spin mx-auto text-muted-foreground" />
                 </TableCell>
               </TableRow>
             ) : leads?.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={8} className="text-center h-32 text-muted-foreground">
+                <TableCell colSpan={9} className="text-center h-32 text-muted-foreground">
                   Nenhum lead encontrado. Adicione ou importe leads para começar.
                 </TableCell>
               </TableRow>
@@ -753,6 +754,7 @@ export default function Leads() {
                 <TableRow key={lead.id} className="hover:bg-white/5 border-border/40" data-testid={`row-lead-${lead.id}`}>
                   <TableCell className="font-medium">{lead.name || "-"}</TableCell>
                   <TableCell>{lead.email}</TableCell>
+                  <TableCell>{lead.phone || "-"}</TableCell>
                   <TableCell>{lead.company || "-"}</TableCell>
                   <TableCell className="text-sm">
                     {lead.city || lead.state ? `${lead.city || ""}${lead.city && lead.state ? "/" : ""}${lead.state || ""}` : "-"}

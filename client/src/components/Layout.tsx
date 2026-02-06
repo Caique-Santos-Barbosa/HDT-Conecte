@@ -13,7 +13,7 @@ import {
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
-import hdtLogo from "@assets/Logo-branco-e-amarelo-qy8ttifs8xnboq2gfdih7frgnaxpfpxu77sqlqpx_1770391160297.png";
+import hdtConecteLogo from "@assets/image-removebg-preview_1770391880119.png";
 
 interface NavItemProps {
   href: string;
@@ -57,12 +57,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   const Sidebar = () => (
     <div className="flex flex-col h-full bg-card border-r border-border/40">
-      <div className="p-6">
-        <img src={hdtLogo} alt="HDT" className="h-8 mb-2" data-testid="img-hdt-logo" />
-        <h1 className="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-purple-400 font-display">
-          HDT Conecte
-        </h1>
-        <p className="text-xs text-muted-foreground mt-1 font-medium">Plataforma de Comunicação Inteligente</p>
+      <div className="p-5">
+        <img src={hdtConecteLogo} alt="HDT Conecte" className="h-10 object-contain" data-testid="img-hdt-logo" />
+        <p className="text-xs text-muted-foreground mt-2 font-medium">Plataforma de Comunicação Inteligente</p>
       </div>
       
       <nav className="flex-1 px-4 space-y-2 py-4">
@@ -95,7 +92,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </aside>
 
       <div className="lg:hidden fixed top-0 left-0 right-0 z-50 bg-[#0a0f1e]/80 backdrop-blur-md border-b border-border/40 p-4 flex items-center justify-between">
-        <h1 className="text-xl font-bold font-display">HDT Conecte</h1>
+        <img src={hdtConecteLogo} alt="HDT Conecte" className="h-8 object-contain" />
         <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
           <SheetTrigger asChild>
             <Button variant="ghost" size="icon">
