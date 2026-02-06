@@ -4,6 +4,8 @@ import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import { relations } from "drizzle-orm";
 
+export * from "./models/auth";
+
 // === TABLE DEFINITIONS ===
 
 // 1. Configurações (Microsoft 365 Credentials)

@@ -1,5 +1,5 @@
 
-import type { Express } from "express";
+import type { Express, RequestHandler } from "express";
 import type { Server } from "http";
 import { storage } from "./storage";
 import { api } from "@shared/routes";
@@ -12,8 +12,23 @@ import * as path from 'path';
 import * as crypto from 'crypto';
 import { testConnection, sendTestEmail } from "./email";
 import { startCampaignWorker, stopCampaign } from "./campaign-worker";
+import { isAuthenticated } from "./replit_integrations/auth";
+import { authStorage } from "./replit_integrations/auth";
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 * 1024 * 1024 } });
+
+const isAdmin: RequestHandler = async (req: any, res, next) => {
+  if (!req.isAuthenticated || !req.isAuthenticated()) {
+    return res.status(401).json({ message: "Unauthorized" });
+  }
+  const userId = req.user?.claims?.sub;
+  if (!userId) return res.status(401).json({ message: "Unauthorized" });
+  const user = await authStorage.getUser(userId);
+  if (!user || user.role !== "admin") {
+    return res.status(403).json({ message: "Acesso restrito ao administrador" });
+  }
+  next();
+};
 
 function toTitleCase(str: string | null | undefined): string | null {
   if (!str) return null;
@@ -76,13 +91,13 @@ export async function registerRoutes(
     }
   });
 
-  // === CONFIG ===
-  app.get(api.config.get.path, async (req, res) => {
+  // === CONFIG (admin only) ===
+  app.get(api.config.get.path, isAuthenticated, async (req, res) => {
     const config = await storage.getConfig();
     res.json(config || null);
   });
 
-  app.post(api.config.update.path, async (req, res) => {
+  app.post(api.config.update.path, isAdmin, async (req, res) => {
     try {
       const input = api.config.update.input.parse(req.body);
       const config = await storage.updateConfig(input);
@@ -92,7 +107,7 @@ export async function registerRoutes(
     }
   });
   
-  app.post(api.config.test.path, async (req, res) => {
+  app.post(api.config.test.path, isAdmin, async (req, res) => {
     try {
       const config = await storage.getConfig();
       if (!config) {
@@ -119,12 +134,12 @@ export async function registerRoutes(
   });
 
   // === LEADS ===
-  app.get(api.leads.tags.path, async (_req, res) => {
+  app.get(api.leads.tags.path, isAuthenticated, async (_req, res) => {
     const tags = await storage.getAllTags();
     res.json(tags);
   });
 
-  app.get(api.leads.count.path, async (req, res) => {
+  app.get(api.leads.count.path, isAuthenticated, async (req, res) => {
     try {
       const tagsParam = req.query.tags as string | undefined;
       const tags = tagsParam ? tagsParam.split(',').filter(Boolean) : undefined;
@@ -135,7 +150,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete('/api/leads/all', async (_req, res) => {
+  app.delete('/api/leads/all', isAdmin, async (_req, res) => {
     try {
       const count = await storage.deleteAllLeads();
       res.json({ message: `${count} contato(s) removido(s) com sucesso.`, count });
@@ -144,7 +159,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get(api.leads.list.path, async (req, res) => {
+  app.get(api.leads.list.path, isAuthenticated, async (req, res) => {
     const search = req.query.search as string | undefined;
     const tag = req.query.tag as string | undefined;
     const status = req.query.status as string | undefined;
@@ -154,7 +169,7 @@ export async function registerRoutes(
     res.json({ data: result.data, total: result.total, page, pageSize });
   });
 
-  app.post(api.leads.create.path, async (req, res) => {
+  app.post(api.leads.create.path, isAuthenticated, async (req, res) => {
     try {
       const input = api.leads.create.input.parse(req.body);
       if (input.name) input.name = toTitleCase(input.name);
@@ -169,7 +184,7 @@ export async function registerRoutes(
     }
   });
 
-  app.put(api.leads.update.path, async (req, res) => {
+  app.put(api.leads.update.path, isAuthenticated, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const input = api.leads.update.input.parse(req.body);
@@ -181,13 +196,13 @@ export async function registerRoutes(
     }
   });
   
-  app.delete(api.leads.delete.path, async (req, res) => {
+  app.delete(api.leads.delete.path, isAuthenticated, async (req, res) => {
     const id = parseInt(req.params.id);
     await storage.deleteLead(id);
     res.status(204).send();
   });
   
-  app.post(api.leads.bulk.path, async (req, res) => {
+  app.post(api.leads.bulk.path, isAuthenticated, async (req, res) => {
     try {
       const input = api.leads.bulk.input.parse(req.body);
       const count = await storage.bulkAction(input.ids, input.action, input.value);
@@ -204,7 +219,7 @@ export async function registerRoutes(
     res.send('\uFEFF' + csvContent);
   });
 
-  app.post(api.leads.import.path, upload.single('file'), async (req, res) => {
+  app.post(api.leads.import.path, isAuthenticated, upload.single('file'), async (req, res) => {
     if (!req.file) return res.status(400).json({ message: "No file uploaded" });
 
     req.setTimeout(600000);
@@ -345,12 +360,12 @@ export async function registerRoutes(
   });
 
   // === TEMPLATES ===
-  app.get(api.templates.list.path, async (req, res) => {
+  app.get(api.templates.list.path, isAuthenticated, async (req, res) => {
     const templates = await storage.getTemplates();
     res.json(templates);
   });
 
-  app.post(api.templates.create.path, async (req, res) => {
+  app.post(api.templates.create.path, isAuthenticated, async (req, res) => {
     try {
       const input = api.templates.create.input.parse(req.body);
       const template = await storage.createTemplate(input);
@@ -360,14 +375,14 @@ export async function registerRoutes(
     }
   });
 
-  app.get(api.templates.get.path, async (req, res) => {
+  app.get(api.templates.get.path, isAuthenticated, async (req, res) => {
     const id = parseInt(req.params.id);
     const template = await storage.getTemplate(id);
     if (!template) return res.status(404).json({ message: "Not found" });
     res.json(template);
   });
   
-  app.put(api.templates.update.path, async (req, res) => {
+  app.put(api.templates.update.path, isAuthenticated, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -385,7 +400,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete(api.templates.delete.path, async (req, res) => {
+  app.delete(api.templates.delete.path, isAuthenticated, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const usedByCampaigns = await storage.getTemplateUsage(id);
@@ -400,12 +415,12 @@ export async function registerRoutes(
   });
 
   // === CAMPAIGNS ===
-  app.get(api.campaigns.list.path, async (req, res) => {
+  app.get(api.campaigns.list.path, isAuthenticated, async (req, res) => {
     const campaigns = await storage.getCampaigns();
     res.json(campaigns);
   });
 
-  app.post(api.campaigns.create.path, async (req, res) => {
+  app.post(api.campaigns.create.path, isAuthenticated, async (req, res) => {
     try {
       const input = api.campaigns.create.input.parse(req.body);
       const campaign = await storage.createCampaign(input);
@@ -418,7 +433,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get(api.campaigns.get.path, async (req, res) => {
+  app.get(api.campaigns.get.path, isAuthenticated, async (req, res) => {
     const id = parseInt(req.params.id);
     const campaign = await storage.getCampaign(id);
     if (!campaign) return res.status(404).json({ message: "Not found" });
@@ -427,7 +442,7 @@ export async function registerRoutes(
     res.json({ campaign, logs });
   });
 
-  app.put(api.campaigns.update.path, async (req, res) => {
+  app.put(api.campaigns.update.path, isAuthenticated, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const input = api.campaigns.update.input.parse(req.body);
@@ -438,7 +453,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/campaigns/:id", async (req, res) => {
+  app.delete("/api/campaigns/:id", isAuthenticated, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       stopCampaign(id);
@@ -450,7 +465,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post(api.campaigns.action.path, async (req, res) => {
+  app.post(api.campaigns.action.path, isAuthenticated, async (req, res) => {
     const id = parseInt(req.params.id);
     const action = req.params.action;
     
@@ -519,12 +534,12 @@ export async function registerRoutes(
   });
 
   // === LEAD FORMS ===
-  app.get(api.leadForms.list.path, async (_req, res) => {
+  app.get(api.leadForms.list.path, isAuthenticated, async (_req, res) => {
     const forms = await storage.getLeadForms();
     res.json(forms);
   });
 
-  app.post(api.leadForms.create.path, async (req, res) => {
+  app.post(api.leadForms.create.path, isAuthenticated, async (req, res) => {
     try {
       const input = api.leadForms.create.input.parse(req.body);
       const form = await storage.createLeadForm(input);
@@ -534,14 +549,14 @@ export async function registerRoutes(
     }
   });
 
-  app.get(api.leadForms.get.path, async (req, res) => {
+  app.get(api.leadForms.get.path, isAuthenticated, async (req, res) => {
     const id = parseInt(req.params.id);
     const form = await storage.getLeadForm(id);
     if (!form) return res.status(404).json({ message: "Formulário não encontrado" });
     res.json(form);
   });
 
-  app.put(api.leadForms.update.path, async (req, res) => {
+  app.put(api.leadForms.update.path, isAuthenticated, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const input = api.leadForms.update.input.parse(req.body);
@@ -552,7 +567,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete(api.leadForms.delete.path, async (req, res) => {
+  app.delete(api.leadForms.delete.path, isAuthenticated, async (req, res) => {
     const id = parseInt(req.params.id);
     await storage.deleteLeadForm(id);
     res.status(204).send();
@@ -626,10 +641,28 @@ export async function registerRoutes(
   });
 
   // === DASHBOARD ===
-  app.get(api.dashboard.stats.path, async (req, res) => {
+  app.get(api.dashboard.stats.path, isAuthenticated, async (req, res) => {
     const stats = await storage.getStats();
     res.json(stats);
   });
+
+  // === CAMPAIGN SCHEDULER ===
+  setInterval(async () => {
+    try {
+      const scheduledCampaigns = await storage.getScheduledCampaigns();
+      for (const campaign of scheduledCampaigns) {
+        console.log(`Auto-starting scheduled campaign ${campaign.id}: ${campaign.name}`);
+        const config = await storage.getConfig();
+        const sentBy = config?.userName || null;
+        await storage.updateCampaign(campaign.id, { status: 'running', sentBy });
+        startCampaignWorker(campaign.id).catch(err => {
+          console.error(`Scheduled campaign ${campaign.id} worker error:`, err);
+        });
+      }
+    } catch (err) {
+      console.error("Campaign scheduler error:", err);
+    }
+  }, 15000);
 
   return httpServer;
 }

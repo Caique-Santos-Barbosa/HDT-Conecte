@@ -46,6 +46,7 @@ export interface IStorage {
   getFailedLeadsForRetry(campaignId: number): Promise<{ email: string; leadId: number | null; attemptCount: number }[]>;
   
   getStats(): Promise<any>;
+  getScheduledCampaigns(): Promise<Campaign[]>;
   
   getLeadForms(): Promise<LeadForm[]>;
   getLeadForm(id: number): Promise<LeadForm | undefined>;
@@ -375,6 +376,11 @@ export class DatabaseStorage implements IStorage {
       leadId: r.lead_id,
       attemptCount: Number(r.max_attempts || 1),
     }));
+  }
+
+  async getScheduledCampaigns(): Promise<Campaign[]> {
+    return await db.select().from(campaigns)
+      .where(sql`${campaigns.status} = 'scheduled' AND ${campaigns.scheduledFor} IS NOT NULL AND ${campaigns.scheduledFor} <= NOW()`);
   }
 
   async getLeadForms(): Promise<LeadForm[]> {
