@@ -1,10 +1,12 @@
-# Mail Marketing - Automação de Marketing por Email
+# HDT Conecte - Plataforma de Comunicação Inteligente
 
 ## Overview
-Sistema de automação de marketing por email com interface em Português do Brasil (PT-BR). Permite gerenciar contatos, modelos de email HTML, campanhas de envio em massa com controle de lotes, e configuração de provedores de email (SMTP e Microsoft Graph API). Envio real via nodemailer.
+Sistema de automação de marketing por email com interface em Português do Brasil (PT-BR). Permite gerenciar leads, modelos de email HTML, campanhas de envio em massa com controle de lotes, e configuração de provedores de email (SMTP e Microsoft Graph API). Envio real via nodemailer.
 
 ## Recent Changes
-- 2026-02-06: Barra de progresso dinâmica na importação de contatos - streaming SSE em tempo real com contador (00001 de 10000), porcentagem, tempo estimado, contagem de novos/atualizados, e resultado final (sucesso/falha com erros detalhados). Dialog de importação redesenhado com fases visuais (uploading → parsing → validating → importing → completed/error)
+- 2026-02-06: Rebranding para "HDT Conecte - Plataforma de Comunicação Inteligente" + renomeação de "Contatos" para "Leads" em toda interface + Title Case automático para nomes (import, create, update) + correção do formulário de edição de leads (form.reset com dados do lead) + busca debounced na página de leads
+- 2026-02-06: Deduplicação automática de emails duplicados no arquivo antes de importação em batch (evita erro PostgreSQL ON CONFLICT)
+- 2026-02-06: Barra de progresso dinâmica na importação de leads - streaming SSE em tempo real com contador (00001 de 10000), porcentagem, tempo estimado, contagem de novos/atualizados, e resultado final (sucesso/falha com erros detalhados). Dialog de importação redesenhado com fases visuais (uploading → parsing → validating → importing → completed/error)
 - 2026-02-06: Sistema preparado para 10k emails - connection pooling SMTP (pool:true, maxConnections:5), método getLeadsForCampaign sem paginação para o worker, suporte a múltiplas tags na campanha, cleanup automático do transporter, endpoint DELETE /api/leads/all para limpar base
 - 2026-02-06: Campos extras nos contatos (Cidade, Estado, CPF/CNPJ) + importador melhorado com mapeamento de TAG, NOME_COMPLETO, PRIMEIRO_NOME+SOBRENOME, CIDADE, ESTADO, CPF_CNPJ, upsert por email, merge de tags + endpoint GET /api/leads/csv-template para download de modelo CSV
 - 2026-02-06: Editor Visual de Templates de Email - editor de blocos para emails: cabeçalho, texto, imagem, botão CTA, divisor, espaçador, colunas, rodapé. Preview ao vivo, geração de HTML email-safe com inline styles. Galeria de templates pré-definidos (Newsletter, Promocional, Boas-vindas, Evento, Texto Simples, Em Branco)

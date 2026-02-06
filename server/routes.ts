@@ -12,6 +12,13 @@ import { startCampaignWorker, stopCampaign } from "./campaign-worker";
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 * 1024 * 1024 } });
 
+function toTitleCase(str: string | null | undefined): string | null {
+  if (!str) return null;
+  const trimmed = str.trim();
+  if (!trimmed) return null;
+  return trimmed.toLowerCase().replace(/(?:^|\s)\S/g, (match) => match.toUpperCase());
+}
+
 export async function registerRoutes(
   httpServer: Server,
   app: Express
@@ -87,6 +94,7 @@ export async function registerRoutes(
   app.post(api.leads.create.path, async (req, res) => {
     try {
       const input = api.leads.create.input.parse(req.body);
+      if (input.name) input.name = toTitleCase(input.name);
       const lead = await storage.createLead(input);
       res.status(201).json(lead);
     } catch (err) {
@@ -102,6 +110,7 @@ export async function registerRoutes(
     try {
       const id = parseInt(req.params.id);
       const input = api.leads.update.input.parse(req.body);
+      if (input.name) input.name = toTitleCase(input.name);
       const lead = await storage.updateLead(id, input);
       res.json(lead);
     } catch (err) {
@@ -189,7 +198,8 @@ export async function registerRoutes(
         const firstName = row.PRIMEIRO_NOME || row.primeiro_nome || row.firstName || row.first_name;
         const lastName = row.SOBRENOME || row.sobrenome || row.lastName || row.last_name;
         const fullName = row.NOME_COMPLETO || row.nome_completo || row.name || row.Name || row.nome || row.Nome || row.NOME;
-        const name = fullName || (firstName && lastName ? `${firstName} ${lastName}` : firstName || lastName);
+        const rawName = fullName || (firstName && lastName ? `${firstName} ${lastName}` : firstName || lastName);
+        const name = toTitleCase(rawName as string | null | undefined);
         const company = row.company || row.Company || row.empresa || row.Empresa || row.EMPRESA;
         const phone = row.phone || row.Phone || row.telefone || row.Telefone || row.TELEFONE || row.celular || row.CELULAR;
         const city = row.city || row.City || row.cidade || row.Cidade || row.CIDADE;
@@ -485,7 +495,7 @@ export async function registerRoutes(
         if (!currentTags.includes(form.tag)) {
           await storage.updateLead(existingLead.id, {
             tags: [...currentTags, form.tag],
-            name: input.name || existingLead.name,
+            name: toTitleCase(input.name) || existingLead.name,
             phone: input.phone || existingLead.phone,
             company: input.company || existingLead.company,
           });
@@ -493,7 +503,7 @@ export async function registerRoutes(
       } else {
         // New lead - create with the form tag
         await storage.createLead({
-          name: input.name || null,
+          name: toTitleCase(input.name) || null,
           email: input.email,
           phone: input.phone || null,
           company: input.company || null,

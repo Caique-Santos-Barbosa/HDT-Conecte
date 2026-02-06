@@ -17,6 +17,11 @@ import { insertLeadSchema, type Lead } from "@shared/schema";
 import { api } from "@shared/routes";
 import { z } from "zod";
 
+function toTitleCase(str: string | null | undefined): string {
+  if (!str) return '';
+  return str.toLowerCase().replace(/(?:^|\s)\S/g, (match) => match.toUpperCase());
+}
+
 type ImportPhase = 'idle' | 'uploading' | 'parsing' | 'validating' | 'importing' | 'completed' | 'error';
 
 interface ImportProgress {
@@ -203,7 +208,7 @@ function ImportDialog() {
       </DialogTrigger>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Importar Contatos</DialogTitle>
+          <DialogTitle>Importar Leads</DialogTitle>
         </DialogHeader>
         <div className="grid gap-4 py-2">
           {progress.phase === 'idle' && (
@@ -243,7 +248,7 @@ function ImportDialog() {
                     {progress.phase === 'uploading' && 'Enviando arquivo...'}
                     {progress.phase === 'parsing' && 'Lendo arquivo...'}
                     {progress.phase === 'validating' && `Validando ${progress.totalRows?.toLocaleString('pt-BR') || ''} registros...`}
-                    {progress.phase === 'importing' && 'Importando contatos...'}
+                    {progress.phase === 'importing' && 'Importando leads...'}
                   </p>
                 </div>
               </div>
@@ -312,7 +317,7 @@ function ImportDialog() {
                 <Card className="bg-muted/30">
                   <CardContent className="p-3 text-center">
                     <p className="text-xl font-bold font-mono tabular-nums text-green-500" data-testid="text-final-imported">{progress.imported.toLocaleString('pt-BR')}</p>
-                    <p className="text-xs text-muted-foreground">Novos contatos</p>
+                    <p className="text-xs text-muted-foreground">Novos leads</p>
                   </CardContent>
                 </Card>
                 <Card className="bg-muted/30">
@@ -391,24 +396,53 @@ function LeadDialog({ editLead, open, onOpenChange }: { editLead?: Lead | null; 
   const form = useForm<z.infer<typeof insertLeadSchema>>({
     resolver: zodResolver(insertLeadSchema),
     defaultValues: {
-      name: editLead?.name || "",
-      email: editLead?.email || "",
-      company: editLead?.company || "",
-      phone: editLead?.phone || "",
-      city: editLead?.city || "",
-      state: editLead?.state || "",
-      document: editLead?.document || "",
-      tags: editLead?.tags || [],
-      status: editLead?.status || "active",
+      name: "",
+      email: "",
+      company: "",
+      phone: "",
+      city: "",
+      state: "",
+      document: "",
+      tags: [],
+      status: "active",
     },
   });
 
-  const onSubmit = (data: z.infer<typeof insertLeadSchema>) => {
+  useEffect(() => {
+    if (editLead) {
+      form.reset({
+        name: editLead.name || "",
+        email: editLead.email || "",
+        company: editLead.company || "",
+        phone: editLead.phone || "",
+        city: editLead.city || "",
+        state: editLead.state || "",
+        document: editLead.document || "",
+        tags: editLead.tags || [],
+        status: editLead.status || "active",
+      });
+    } else {
+      form.reset({
+        name: "",
+        email: "",
+        company: "",
+        phone: "",
+        city: "",
+        state: "",
+        document: "",
+        tags: [],
+        status: "active",
+      });
+    }
+  }, [editLead, form]);
+
+  const onSubmit = (rawData: z.infer<typeof insertLeadSchema>) => {
+    const data = { ...rawData, name: toTitleCase(rawData.name) };
     if (isEditing) {
       updateLead.mutate({ id: editLead.id, ...data }, {
         onSuccess: () => {
           onOpenChange(false);
-          toast({ title: "Contato atualizado" });
+          toast({ title: "Lead atualizado" });
         },
         onError: (err) => toast({ variant: "destructive", title: "Erro", description: err.message }),
       });
@@ -417,7 +451,7 @@ function LeadDialog({ editLead, open, onOpenChange }: { editLead?: Lead | null; 
         onSuccess: () => {
           onOpenChange(false);
           form.reset();
-          toast({ title: "Contato criado", description: "Novo contato adicionado com sucesso." });
+          toast({ title: "Lead criado", description: "Novo lead adicionado com sucesso." });
         },
         onError: (err) => toast({ variant: "destructive", title: "Erro", description: err.message }),
       });
@@ -430,7 +464,7 @@ function LeadDialog({ editLead, open, onOpenChange }: { editLead?: Lead | null; 
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{isEditing ? "Editar Contato" : "Adicionar Contato"}</DialogTitle>
+          <DialogTitle>{isEditing ? "Editar Lead" : "Adicionar Lead"}</DialogTitle>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -536,7 +570,7 @@ function LeadDialog({ editLead, open, onOpenChange }: { editLead?: Lead | null; 
             <TagsField form={form} />
             <Button type="submit" className="w-full" disabled={isPending} data-testid="button-save-lead">
               {isPending && <Loader2 className="mr-2 w-4 h-4 animate-spin" />}
-              {isEditing ? "Salvar Alterações" : "Salvar Contato"}
+              {isEditing ? "Salvar Alterações" : "Salvar Lead"}
             </Button>
           </form>
         </Form>
@@ -593,10 +627,16 @@ function TagsField({ form }: { form: any }) {
 }
 
 export default function Leads() {
+  const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [filterTag, setFilterTag] = useState("");
   const [page, setPage] = useState(1);
-  const { data: leadsData, isLoading } = useLeads({ search, tag: filterTag || undefined, page, pageSize: 50 });
+  const { data: leadsData, isLoading } = useLeads({ search: search || undefined, tag: filterTag || undefined, page, pageSize: 50 });
+
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(searchInput), 400);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
   const leads = leadsData?.data;
   const totalLeads = leadsData?.total || 0;
   const totalPages = Math.ceil(totalLeads / 50);
@@ -608,10 +648,11 @@ export default function Leads() {
 
   useEffect(() => { setPage(1); }, [search, filterTag]);
 
+
   const handleDelete = (id: number) => {
-    if (confirm("Tem certeza que deseja excluir este contato?")) {
+    if (confirm("Tem certeza que deseja excluir este lead?")) {
       deleteLead.mutate(id, {
-        onSuccess: () => toast({ title: "Contato excluído" }),
+        onSuccess: () => toast({ title: "Lead excluído" }),
         onError: () => toast({ variant: "destructive", title: "Falha ao excluir" }),
       });
     }
@@ -631,13 +672,13 @@ export default function Leads() {
     <div className="space-y-8">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h2 className="text-3xl font-bold font-display text-gradient-primary">Contatos</h2>
-          <p className="text-muted-foreground mt-2">Gerencie sua lista de contatos e assinantes.</p>
+          <h2 className="text-3xl font-bold font-display text-gradient-primary">Leads</h2>
+          <p className="text-muted-foreground mt-2">Gerencie sua lista de leads e assinantes.</p>
         </div>
         <div className="flex items-center gap-2">
           <ImportDialog />
           <Button className="gap-2" onClick={handleNew} data-testid="button-add-lead">
-            <Plus className="w-4 h-4" /> Novo Contato
+            <Plus className="w-4 h-4" /> Novo Lead
           </Button>
         </div>
       </div>
@@ -648,10 +689,10 @@ export default function Leads() {
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <Input 
-            placeholder="Buscar contatos..." 
+            placeholder="Buscar leads..." 
             className="pl-9 bg-background/50 border-border/50"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
             data-testid="input-search-leads"
           />
         </div>
@@ -704,7 +745,7 @@ export default function Leads() {
             ) : leads?.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={8} className="text-center h-32 text-muted-foreground">
-                  Nenhum contato encontrado. Adicione ou importe contatos para começar.
+                  Nenhum lead encontrado. Adicione ou importe leads para começar.
                 </TableCell>
               </TableRow>
             ) : (
@@ -758,7 +799,7 @@ export default function Leads() {
         {totalLeads > 0 && (
           <div className="flex items-center justify-between px-4 py-3 border-t border-border/40">
             <span className="text-sm text-muted-foreground">
-              Mostrando {Math.min((page - 1) * 50 + 1, totalLeads)}-{Math.min(page * 50, totalLeads)} de {totalLeads} contatos
+              Mostrando {Math.min((page - 1) * 50 + 1, totalLeads)}-{Math.min(page * 50, totalLeads)} de {totalLeads} leads
             </span>
             <div className="flex items-center gap-2">
               <Button

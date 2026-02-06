@@ -135,7 +135,7 @@ function CampaignDialog({
           <div className="space-y-4">
             <div className="space-y-2">
               <Label>Tags de Destino</Label>
-              <p className="text-xs text-muted-foreground">Selecione as tags dos contatos que receberão esta campanha. Deixe vazio para enviar a todos.</p>
+              <p className="text-xs text-muted-foreground">Selecione as tags dos leads que receberão esta campanha. Deixe vazio para enviar a todos.</p>
               {formData.targetTags && formData.targetTags.length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
                   {formData.targetTags.map(tag => (
@@ -178,7 +178,7 @@ function CampaignDialog({
                   )}
                 </div>
               ) : (
-                <p className="text-xs text-muted-foreground">Nenhuma tag cadastrada nos contatos.</p>
+                <p className="text-xs text-muted-foreground">Nenhuma tag cadastrada nos leads.</p>
               )}
             </div>
             <div className="space-y-2">

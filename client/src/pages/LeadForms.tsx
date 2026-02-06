@@ -139,7 +139,7 @@ function FormDialog({
           </div>
 
           <div className="space-y-2">
-            <Label>Tag dos Contatos *</Label>
+            <Label>Tag dos Leads *</Label>
             <Input 
               value={tag} 
               onChange={(e) => setTag(e.target.value)} 
@@ -147,7 +147,7 @@ function FormDialog({
               data-testid="input-form-tag"
             />
             <p className="text-xs text-muted-foreground">
-              Os contatos capturados receberão esta tag automaticamente
+              Os leads capturados receberão esta tag automaticamente
             </p>
           </div>
 
@@ -293,7 +293,7 @@ export default function LeadForms() {
             Captura de Leads
           </h1>
           <p className="text-muted-foreground mt-1">
-            Crie formulários de inscrição para capturar contatos automaticamente
+            Crie formulários de inscrição para capturar leads automaticamente
           </p>
         </div>
         <Button className="gap-2" onClick={() => setCreateOpen(true)} data-testid="button-create-form">

@@ -55,7 +55,7 @@ export default function Dashboard() {
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <StatCard 
-          title="Total de Contatos" 
+          title="Total de Leads" 
           value={stats.totalLeads} 
           icon={Users} 
           color="from-blue-500 to-cyan-500"

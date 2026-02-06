@@ -53,7 +53,7 @@ export default function CampaignDetail() {
         onSuccess: () => {
           toast({
             title: "Reenvio iniciado",
-            description: `Reenviando para ${failed} contato(s) que falharam.`,
+            description: `Reenviando para ${failed} lead(s) que falharam.`,
           });
         },
         onError: (err: any) => {
@@ -100,7 +100,7 @@ export default function CampaignDetail() {
               <AlertDialogHeader>
                 <AlertDialogTitle>Reenviar emails com falha?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  O sistema vai tentar reenviar para os {failed} contato(s) que tiveram falha no envio anterior. Os registros de falha serão limpos e uma nova tentativa será feita.
+                  O sistema vai tentar reenviar para os {failed} lead(s) que tiveram falha no envio anterior. Os registros de falha serão limpos e uma nova tentativa será feita.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>

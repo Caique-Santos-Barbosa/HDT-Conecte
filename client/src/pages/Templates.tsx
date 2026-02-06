@@ -94,7 +94,7 @@ const PRESET_TEMPLATES: { key: string; name: string; subject: string; preheader:
     name: "Boas-vindas",
     subject: "Bem-vindo(a), {{name}}!",
     preheader: "Estamos felizes em ter você conosco",
-    description: "Email de boas-vindas para novos contatos ou clientes",
+    description: "Email de boas-vindas para novos leads ou clientes",
     design: {
       global: { backgroundColor: "#eef2ff", contentWidth: 600, fontFamily: "'Helvetica Neue', Helvetica, sans-serif", contentBgColor: "#ffffff" },
       blocks: [
@@ -159,9 +159,9 @@ const PRESET_TEMPLATES: { key: string; name: string; subject: string; preheader:
 ];
 
 const AVAILABLE_VARIABLES = [
-  { key: "{{name}}", label: "Nome", description: "Nome do contato" },
-  { key: "{{email}}", label: "Email", description: "Email do contato" },
-  { key: "{{company}}", label: "Empresa", description: "Empresa do contato" },
+  { key: "{{name}}", label: "Nome", description: "Nome do lead" },
+  { key: "{{email}}", label: "Email", description: "Email do lead" },
+  { key: "{{company}}", label: "Empresa", description: "Empresa do lead" },
   { key: "{{template_name}}", label: "Modelo", description: "Nome do modelo de email" },
 ];
 
@@ -180,7 +180,7 @@ function VariablesReference() {
         <span className="text-xs font-medium text-muted-foreground">Variáveis de Substituição</span>
       </div>
       <p className="text-xs text-muted-foreground">
-        Use estas variáveis no HTML ou no texto de pré-visualização. Serão substituídas pelos dados de cada contato no envio.
+        Use estas variáveis no HTML ou no texto de pré-visualização. Serão substituídas pelos dados de cada lead no envio.
       </p>
       <div className="flex flex-wrap gap-1.5">
         {AVAILABLE_VARIABLES.map(v => (
