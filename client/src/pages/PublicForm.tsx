@@ -81,11 +81,22 @@ export default function PublicForm({ params }: { params: { slug: string } }) {
 
   const submitMutation = useMutation({
     mutationFn: async (data: Record<string, string>) => {
-      const res = await apiRequest("POST", `/api/f/${slug}`, data);
-      return res.json();
+      const res = await fetch(`/api/f/${slug}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      const json = await res.json();
+      if (res.status === 409 && json.alreadyRegistered) {
+        return { ...json, _blocked: true };
+      }
+      if (!res.ok) {
+        throw new Error(json.message || "Erro ao processar inscrição");
+      }
+      return json;
     },
     onSuccess: (data: any) => {
-      if (data.alreadyRegistered) {
+      if (data._blocked) {
         setAlreadyRegistered(true);
         setRegisteredLead(data.lead || null);
       } else {

@@ -555,10 +555,10 @@ export async function registerRoutes(
       if (existingLead) {
         const currentTags = existingLead.tags || [];
         if (currentTags.includes(form.tag)) {
-          return res.status(200).json({ 
-            success: true, 
+          return res.status(409).json({ 
+            success: false, 
             alreadyRegistered: true, 
-            message: "Você já está inscrito(a) neste evento!",
+            message: "Você já está inscrito(a) neste formulário!",
             lead: {
               name: existingLead.name,
               email: existingLead.email,
