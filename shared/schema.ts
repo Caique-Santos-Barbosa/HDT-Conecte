@@ -41,6 +41,7 @@ export const templates = pgTable("templates", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
   subject: text("subject").notNull(),
+  preheader: text("preheader"),
   htmlContent: text("html_content").notNull(), // Full HTML string
   createdAt: timestamp("created_at").defaultNow(),
 });

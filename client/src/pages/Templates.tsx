@@ -7,8 +7,55 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Loader2, Plus, Trash2, Eye, Pencil } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Loader2, Plus, Trash2, Eye, Pencil, Info, Copy } from "lucide-react";
 import type { Template } from "@shared/schema";
+
+const AVAILABLE_VARIABLES = [
+  { key: "{{name}}", label: "Nome", description: "Nome do contato" },
+  { key: "{{email}}", label: "Email", description: "Email do contato" },
+  { key: "{{company}}", label: "Empresa", description: "Empresa do contato" },
+];
+
+function VariablesReference() {
+  const { toast } = useToast();
+
+  const copyVariable = (key: string) => {
+    navigator.clipboard.writeText(key);
+    toast({ title: "Copiado!", description: `${key} copiado para a área de transferência` });
+  };
+
+  return (
+    <div className="rounded-md border border-border/50 p-3 space-y-2" data-testid="variables-reference">
+      <div className="flex items-center gap-1.5">
+        <Info className="w-3.5 h-3.5 text-muted-foreground" />
+        <span className="text-xs font-medium text-muted-foreground">Variáveis de Substituição</span>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Use estas variáveis no HTML ou no texto de pré-visualização. Serão substituídas pelos dados de cada contato no envio.
+      </p>
+      <div className="flex flex-wrap gap-1.5">
+        {AVAILABLE_VARIABLES.map(v => (
+          <div key={v.key} className="flex items-center gap-1" data-testid={`variable-${v.label.toLowerCase()}`}>
+            <Badge variant="secondary" className="font-mono text-xs">{v.key}</Badge>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-5 w-5"
+              onClick={() => copyVariable(v.key)}
+              title={`Copiar ${v.key}`}
+              data-testid={`button-copy-variable-${v.label.toLowerCase()}`}
+            >
+              <Copy className="w-3 h-3" />
+            </Button>
+            <span className="text-xs text-muted-foreground">{v.description}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 function TemplateDialog({ 
   editTemplate, 
@@ -21,6 +68,7 @@ function TemplateDialog({
 }) {
   const [name, setName] = useState("");
   const [subject, setSubject] = useState("");
+  const [preheader, setPreheader] = useState("");
   const [content, setContent] = useState("");
   const createTemplate = useCreateTemplate();
   const updateTemplate = useUpdateTemplate();
@@ -31,18 +79,21 @@ function TemplateDialog({
     if (editTemplate) {
       setName(editTemplate.name);
       setSubject(editTemplate.subject);
+      setPreheader(editTemplate.preheader || "");
       setContent(editTemplate.htmlContent);
     } else {
       setName("");
       setSubject("");
+      setPreheader("");
       setContent("");
     }
   }, [editTemplate, open]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const payload = { name, subject, preheader: preheader || null, htmlContent: content };
     if (isEditing) {
-      updateTemplate.mutate({ id: editTemplate.id, name, subject, htmlContent: content }, {
+      updateTemplate.mutate({ id: editTemplate.id, ...payload }, {
         onSuccess: () => {
           onOpenChange(false);
           toast({ title: "Modelo atualizado" });
@@ -50,10 +101,10 @@ function TemplateDialog({
         onError: (err) => toast({ variant: "destructive", title: "Erro", description: err.message }),
       });
     } else {
-      createTemplate.mutate({ name, subject, htmlContent: content }, {
+      createTemplate.mutate(payload, {
         onSuccess: () => {
           onOpenChange(false);
-          setName(""); setSubject(""); setContent("");
+          setName(""); setSubject(""); setPreheader(""); setContent("");
           toast({ title: "Modelo criado" });
         },
         onError: () => toast({ variant: "destructive", title: "Falha ao criar modelo" }),
@@ -77,7 +128,7 @@ function TemplateDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[600px]">
+      <DialogContent className="sm:max-w-[700px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{isEditing ? "Editar Modelo de Email" : "Criar Modelo de Email"}</DialogTitle>
         </DialogHeader>
@@ -90,6 +141,12 @@ function TemplateDialog({
             <Label>Assunto do Email</Label>
             <Input value={subject} onChange={e => setSubject(e.target.value)} required placeholder="Linha de assunto..." data-testid="input-template-subject" />
           </div>
+          <div className="grid gap-2">
+            <Label>Texto de Pré-visualização (Preheader)</Label>
+            <p className="text-xs text-muted-foreground">Texto exibido na caixa de entrada ao lado do assunto (Gmail, Outlook, etc.)</p>
+            <Input value={preheader} onChange={e => setPreheader(e.target.value)} placeholder="Ex: Confira as novidades deste mês..." data-testid="input-template-preheader" />
+          </div>
+          <VariablesReference />
           <div className="grid gap-2">
             <Label>Conteúdo HTML</Label>
             <div className="flex items-center gap-2 mb-2">
@@ -113,7 +170,7 @@ function TemplateDialog({
   );
 }
 
-function PreviewDialog({ content }: { content: string }) {
+function PreviewDialog({ content, subject, preheader }: { content: string; subject?: string; preheader?: string | null }) {
   const [open, setOpen] = useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -124,10 +181,27 @@ function PreviewDialog({ content }: { content: string }) {
         <DialogHeader>
           <DialogTitle>Pré-visualização do Modelo</DialogTitle>
         </DialogHeader>
-        <div className="w-full h-full bg-white rounded-lg overflow-hidden border">
+        {(subject || preheader) && (
+          <div className="rounded-md border border-border/50 p-3 space-y-1 bg-muted/30" data-testid="preview-inbox-info">
+            {subject && (
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-muted-foreground min-w-[60px]">Assunto:</span>
+                <span className="text-sm font-medium truncate">{subject}</span>
+              </div>
+            )}
+            {preheader && (
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-muted-foreground min-w-[60px]">Preheader:</span>
+                <span className="text-sm text-muted-foreground truncate">{preheader}</span>
+              </div>
+            )}
+          </div>
+        )}
+        <div className="w-full flex-1 bg-white rounded-lg overflow-hidden border">
           <iframe 
             srcDoc={content} 
             className="w-full h-full" 
+            style={{ minHeight: "400px" }}
             title="Preview" 
             sandbox="allow-same-origin"
           />
@@ -192,18 +266,28 @@ export default function Templates() {
       ) : (
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {templates?.map(template => (
-            <Card key={template.id} className="border-border/40 bg-card/50 backdrop-blur-sm hover:border-primary/50 transition-colors group" data-testid={`card-template-${template.id}`}>
+            <Card key={template.id} className="border-border/40 bg-card/50 backdrop-blur-sm hover:border-primary/50 transition-colors group flex flex-col" data-testid={`card-template-${template.id}`}>
               <CardHeader>
-                <CardTitle>{template.name}</CardTitle>
+                <CardTitle className="truncate">{template.name}</CardTitle>
                 <p className="text-sm text-muted-foreground line-clamp-1">{template.subject}</p>
+                {template.preheader && (
+                  <p className="text-xs text-muted-foreground/70 line-clamp-1 italic" data-testid={`text-preheader-${template.id}`}>
+                    {template.preheader}
+                  </p>
+                )}
               </CardHeader>
-              <CardContent className="h-32 bg-background/50 m-6 mt-0 rounded border border-border/30 overflow-hidden relative">
-                 <div className="absolute inset-0 p-2 text-[10px] text-muted-foreground font-mono opacity-50 overflow-hidden">
-                   {template.htmlContent.slice(0, 300)}...
-                 </div>
+              <CardContent className="flex-1 h-36 m-6 mt-0 rounded border border-border/30 overflow-hidden relative bg-white">
+                <iframe
+                  srcDoc={template.htmlContent}
+                  className="w-full h-full pointer-events-none"
+                  title={`Preview ${template.name}`}
+                  sandbox=""
+                  style={{ transform: "scale(0.5)", transformOrigin: "top left", width: "200%", height: "200%" }}
+                  data-testid={`iframe-preview-${template.id}`}
+                />
               </CardContent>
               <CardFooter className="flex justify-between gap-2">
-                <PreviewDialog content={template.htmlContent} />
+                <PreviewDialog content={template.htmlContent} subject={template.subject} preheader={template.preheader} />
                 <div className="flex gap-1">
                   <Button 
                     variant="ghost" 

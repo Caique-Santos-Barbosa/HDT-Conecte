@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { api, buildUrl, type InsertTemplate } from "@shared/routes";
+import { api, buildUrl } from "@shared/routes";
+import type { InsertTemplate } from "@shared/schema";
 
 export function useTemplates() {
   return useQuery({
