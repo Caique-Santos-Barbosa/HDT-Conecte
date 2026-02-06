@@ -685,41 +685,41 @@ export default function Leads() {
 
       <LeadDialog editLead={editingLead} open={dialogOpen} onOpenChange={(open) => { setDialogOpen(open); if (!open) setEditingLead(null); }} />
 
-      <div className="flex items-center gap-4 bg-card/50 p-4 rounded-xl border border-border/40 backdrop-blur-sm">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <Input 
-            placeholder="Buscar leads..." 
-            className="pl-9 bg-background/50 border-border/50"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            data-testid="input-search-leads"
-          />
-        </div>
-        {allTags.length > 0 && (
-          <div className="flex gap-1 flex-wrap">
-            <Badge 
-              variant={!filterTag ? "default" : "outline"} 
-              className="cursor-pointer"
-              onClick={() => setFilterTag("")}
-              data-testid="button-filter-all"
-            >
-              Todos
-            </Badge>
-            {allTags.map(tag => (
-              <Badge 
-                key={tag} 
-                variant={filterTag === tag ? "default" : "outline"} 
-                className="cursor-pointer"
-                onClick={() => setFilterTag(filterTag === tag ? "" : tag)}
-                data-testid={`button-filter-tag-${tag}`}
-              >
-                {tag}
-              </Badge>
-            ))}
-          </div>
-        )}
+      <div className="relative max-w-md">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+        <Input 
+          placeholder="Buscar leads..." 
+          className="pl-9 bg-card/50 border-border/40"
+          value={searchInput}
+          onChange={(e) => setSearchInput(e.target.value)}
+          data-testid="input-search-leads"
+        />
       </div>
+
+      {allTags.length > 0 && (
+        <div className="flex gap-1.5 flex-wrap items-center bg-card/50 p-3 rounded-xl border border-border/40 backdrop-blur-sm">
+          <Filter className="w-4 h-4 text-muted-foreground mr-1" />
+          <Badge 
+            variant={!filterTag ? "default" : "outline"} 
+            className="cursor-pointer"
+            onClick={() => setFilterTag("")}
+            data-testid="button-filter-all"
+          >
+            Todos
+          </Badge>
+          {allTags.map(tag => (
+            <Badge 
+              key={tag} 
+              variant={filterTag === tag ? "default" : "outline"} 
+              className="cursor-pointer"
+              onClick={() => setFilterTag(filterTag === tag ? "" : tag)}
+              data-testid={`button-filter-tag-${tag}`}
+            >
+              {tag}
+            </Badge>
+          ))}
+        </div>
+      )}
 
       <div className="rounded-xl border border-border/40 overflow-hidden bg-card/50 backdrop-blur-sm">
         <Table>

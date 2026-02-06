@@ -13,6 +13,7 @@ import {
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import hdtLogo from "@assets/Logo-branco-e-amarelo-qy8ttifs8xnboq2gfdih7frgnaxpfpxu77sqlqpx_1770391160297.png";
 
 interface NavItemProps {
   href: string;
@@ -57,6 +58,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const Sidebar = () => (
     <div className="flex flex-col h-full bg-card border-r border-border/40">
       <div className="p-6">
+        <img src={hdtLogo} alt="HDT" className="h-8 mb-2" data-testid="img-hdt-logo" />
         <h1 className="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-purple-400 font-display">
           HDT Conecte
         </h1>
