@@ -99,6 +99,7 @@ export async function startCampaignWorker(campaignId: number) {
     for (const lead of batch) {
       const checkCampaign = await storage.getCampaign(campaignId);
       if (!checkCampaign || checkCampaign.status !== "running") {
+        console.log(`Campanha ${campaignId}: interrompida (status final: ${checkCampaign?.status})`);
         stopCampaign(campaignId);
         return;
       }
@@ -210,9 +211,6 @@ export async function startCampaignWorker(campaignId: number) {
     } else {
       await storage.updateCampaign(campaignId, { status: "completed" });
       stopCampaign(campaignId);
-      if (runningCampaigns.size === 0) {
-        closeTransporter();
-      }
       console.log(`Campanha ${campaignId}: concluída!`);
     }
   }

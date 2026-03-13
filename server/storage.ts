@@ -1,6 +1,6 @@
 
 import { db } from "./db";
-import { 
+import {
   configs, leads, templates, campaigns, campaignLogs, leadForms,
   type Config, type InsertConfig,
   type Lead, type InsertLead,
@@ -9,12 +9,12 @@ import {
   type CampaignLog,
   type LeadForm, type InsertLeadForm
 } from "@shared/schema";
-import { eq, desc, sql, inArray } from "drizzle-orm";
+import { eq, desc, sql, inArray, and } from "drizzle-orm";
 
 export interface IStorage {
   getConfig(): Promise<Config | undefined>;
   updateConfig(config: InsertConfig): Promise<Config>;
-  
+
   getLeads(filters?: { search?: string; tag?: string; status?: string; page?: number; pageSize?: number }): Promise<{ data: Lead[]; total: number }>;
   getLead(id: number): Promise<Lead | undefined>;
   getAllTags(): Promise<string[]>;
@@ -23,14 +23,14 @@ export interface IStorage {
   deleteLead(id: number): Promise<void>;
   bulkAction(ids: number[], action: 'delete' | 'tag' | 'status', value?: string): Promise<number>;
   bulkUpsertLeads(leadsData: InsertLead[], onProgress?: (processed: number, imported: number, duplicates: number) => void): Promise<{ imported: number; duplicates: number }>;
-  
+
   getTemplates(): Promise<Template[]>;
   getTemplate(id: number): Promise<Template | undefined>;
   createTemplate(template: InsertTemplate): Promise<Template>;
   updateTemplate(id: number, updates: Partial<InsertTemplate>): Promise<Template>;
   deleteTemplate(id: number): Promise<void>;
   getTemplateUsage(id: number): Promise<number>;
-  
+
   getCampaigns(): Promise<Campaign[]>;
   getCampaign(id: number): Promise<Campaign | undefined>;
   createCampaign(campaign: InsertCampaign): Promise<Campaign>;
@@ -39,15 +39,15 @@ export interface IStorage {
   deleteCampaignLogs(campaignId: number): Promise<void>;
   getCampaignLogs(campaignId: number): Promise<CampaignLog[]>;
   addCampaignLog(log: Omit<CampaignLog, "id">): Promise<void>;
-  
+
   getLeadsForCampaign(tags?: string[]): Promise<Lead[]>;
   deleteAllLeads(): Promise<number>;
   deleteFailedCampaignLogs(campaignId: number): Promise<number>;
   getFailedLeadsForRetry(campaignId: number): Promise<{ email: string; leadId: number | null; attemptCount: number }[]>;
-  
+
   getStats(): Promise<any>;
   getScheduledCampaigns(): Promise<Campaign[]>;
-  
+
   getLeadForms(): Promise<LeadForm[]>;
   getLeadForm(id: number): Promise<LeadForm | undefined>;
   getLeadFormBySlug(slug: string): Promise<LeadForm | undefined>;
@@ -90,11 +90,11 @@ export class DatabaseStorage implements IStorage {
         ${leads.document} ILIKE ${`%${filters.search}%`}
       )`);
     }
-    
+
     if (filters?.tag) {
-       conditions.push(sql`${filters.tag} = ANY(${leads.tags})`);
+      conditions.push(sql`${filters.tag} = ANY(${leads.tags})`);
     }
-    
+
     if (filters?.status) {
       conditions.push(eq(leads.status, filters.status));
     }
@@ -125,7 +125,7 @@ export class DatabaseStorage implements IStorage {
 
   async getLeadsForCampaign(tags?: string[]): Promise<Lead[]> {
     const conditions = [eq(leads.status, 'active' as any)];
-    
+
     if (tags && tags.length > 0) {
       const tagConditions = tags.map(tag => sql`${tag} = ANY(${leads.tags})`);
       conditions.push(sql`(${sql.join(tagConditions, sql` OR `)})`);
@@ -175,15 +175,15 @@ export class DatabaseStorage implements IStorage {
   async deleteLead(id: number): Promise<void> {
     await db.delete(leads).where(eq(leads.id, id));
   }
-  
+
   async bulkAction(ids: number[], action: 'delete' | 'tag' | 'status', value?: string): Promise<number> {
     if (ids.length === 0) return 0;
-    
+
     if (action === 'delete') {
       const result = await db.delete(leads).where(inArray(leads.id, ids)).returning();
       return result.length;
     }
-    
+
     if (action === 'status' && value) {
       const result = await db.update(leads)
         .set({ status: value })
@@ -191,7 +191,7 @@ export class DatabaseStorage implements IStorage {
         .returning();
       return result.length;
     }
-    
+
     if (action === 'tag' && value) {
       await db.execute(
         sql`UPDATE leads SET tags = array_append(tags, ${value}) 
@@ -199,7 +199,7 @@ export class DatabaseStorage implements IStorage {
       );
       return ids.length;
     }
-    
+
     return 0;
   }
 
@@ -335,20 +335,31 @@ export class DatabaseStorage implements IStorage {
   async deleteCampaignLogs(campaignId: number): Promise<void> {
     await db.delete(campaignLogs).where(eq(campaignLogs.campaignId, campaignId));
   }
-  
+
   async getCampaignLogs(campaignId: number): Promise<CampaignLog[]> {
     return await db.select()
       .from(campaignLogs)
       .where(eq(campaignLogs.campaignId, campaignId))
       .orderBy(desc(campaignLogs.sentAt));
   }
-  
+
   async addCampaignLog(log: Omit<CampaignLog, "id">): Promise<void> {
+    const existing = await db.select()
+      .from(campaignLogs)
+      .where(and(
+        eq(campaignLogs.campaignId, log.campaignId),
+        eq(campaignLogs.email, log.email),
+        eq(campaignLogs.status, 'sent')
+      ))
+      .limit(1);
+
+    const alreadySent = existing.length > 0;
+
     await db.insert(campaignLogs).values(log);
-    
-    if (log.status === 'sent') {
+
+    if (log.status === 'sent' && !alreadySent) {
       await db.execute(sql`UPDATE campaigns SET sent_count = sent_count + 1 WHERE id = ${log.campaignId}`);
-    } else if (log.status === 'failed') {
+    } else if (log.status === 'failed' && !alreadySent) {
       await db.execute(sql`UPDATE campaigns SET failed_count = failed_count + 1 WHERE id = ${log.campaignId}`);
     }
   }
